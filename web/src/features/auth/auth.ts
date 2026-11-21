@@ -99,3 +99,27 @@ export function useSignOutOtherSessions() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
   })
 }
+
+export type PasswordFieldErrors = Partial<Record<'currentPassword' | 'newPassword', string[]>>
+
+/**
+ * Changes the password. This device stays signed in; every other device is signed out.
+ * Field errors (wrong current password, a rule the new one breaks) come back as a value, not a throw, so the form
+ * can put each one under its field.
+ */
+export function useChangePassword() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { currentPassword: string; newPassword: string }): Promise<PasswordFieldErrors | null> => {
+      const result = await api.POST('/api/auth/password', { body })
+      if (result.response.ok) return null
+      const errors = (result.error as { errors?: PasswordFieldErrors } | undefined)?.errors
+      if (result.response.status === 400 && errors) return errors
+      const detail = (result.error as { detail?: string } | undefined)?.detail
+      throw new ApiError(result.response.status, detail ?? 'Could not change the password. Try again.')
+    },
+    onSuccess: (errors) => {
+      if (!errors) return queryClient.invalidateQueries({ queryKey: ['sessions'] })
+    },
+  })
+}

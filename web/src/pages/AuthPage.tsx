@@ -1,28 +1,32 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { Button } from '../components/ui/Button'
 import { Field } from '../components/ui/Field'
 import { Logo } from '../components/ui/Logo'
+import { PasswordField, PasswordRules } from '../components/ui/PasswordField'
+import { meetsPasswordRules } from '../lib/passwordRules'
 import { ErrorNote } from '../components/ui/primitives'
 import { PlumeChart } from '../components/charts/PlumeChart'
 import { useRegister, useSignIn } from '../features/auth/auth'
 import { formatEuroDelta } from '../lib/format'
 import { runningTotal } from './landing/story'
 
-const schema = z.object({
-  email: z.email('Enter a valid email address.'),
-  password: z.string().min(10, 'Use at least 10 characters.'),
-})
-type FormValues = z.infer<typeof schema>
+const email = z.email('Enter a valid email address.')
+// Signing in only needs a password; creating an account checks the same rules as the API, so a weak password is
+// caught before sending, next to a checklist that shows what is still missing.
+const signInSchema = z.object({ email, password: z.string().min(1, 'Enter your password.') })
+const registerSchema = z.object({ email, password: z.string().refine(meetsPasswordRules, 'Your password does not meet every rule yet.') })
+type FormValues = z.infer<typeof signInSchema>
 
 export function AuthPage({ mode }: { mode: 'signIn' | 'register' }) {
   const navigate = useNavigate()
   const location = useLocation()
   const signIn = useSignIn()
   const register = useRegister()
-  const form = useForm<FormValues>({ resolver: zodResolver(schema) })
+  const form = useForm<FormValues>({ resolver: zodResolver(mode === 'signIn' ? signInSchema : registerSchema) })
+  const password = useWatch({ control: form.control, name: 'password' }) ?? ''
   const { errors, isSubmitting } = form.formState
   const error = register.error ?? signIn.error
   const from = (location.state as { from?: string } | null)?.from ?? '/app'
@@ -49,14 +53,13 @@ export function AuthPage({ mode }: { mode: 'signIn' | 'register' }) {
 
           <form onSubmit={(e) => onSubmit(e).catch(() => {})} noValidate className="mt-8 space-y-4">
             <Field label="Email" type="email" autoComplete="email" {...form.register('email')} error={errors.email?.message} />
-            <Field
+            <PasswordField
               label="Password"
-              type="password"
               autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
-              hint={mode === 'register' ? 'At least 10 characters, with an uppercase letter, a number and a symbol.' : undefined}
               {...form.register('password')}
               error={errors.password?.message}
             />
+            {mode === 'register' && <PasswordRules value={password} />}
             <ErrorNote error={error} />
             <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
               {mode === 'signIn' ? 'Sign in' : 'Create account'}

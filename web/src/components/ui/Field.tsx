@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useId, type InputHTMLAttributes, type ReactNode, type Ref } from 'react'
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
   label: ReactNode
@@ -7,10 +7,14 @@ type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
   suffix?: string
   error?: string
   aside?: ReactNode
+  /** A small control inside the right edge of the input, e.g. a show/hide password button. */
+  trailing?: ReactNode
+  /** Forwarded to the input (React 19 passes ref as a prop), e.g. from react-hook-form's register. */
+  ref?: Ref<HTMLInputElement>
 }
 
 /** Labelled input with optional unit prefix/suffix. Works with react-hook-form's `register`. */
-export function Field({ label, hint, prefix, suffix, error, aside, className = '', ...input }: FieldProps) {
+export function Field({ label, hint, prefix, suffix, error, aside, trailing, className = '', ...input }: FieldProps) {
   const id = useId()
   const hintId = hint ? `${id}-hint` : undefined
   const errorId = error ? `${id}-error` : undefined
@@ -31,15 +35,18 @@ export function Field({ label, hint, prefix, suffix, error, aside, className = '
       )}
       <div className="flex">
         {prefix && <Affix side="left">{prefix}</Affix>}
+        <div className="relative flex min-w-0 flex-1">
         <input
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={[hintId, errorId].filter(Boolean).join(' ') || undefined}
           className={`w-full min-w-0 border bg-surface px-3.5 py-2.5 text-[15px] text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-faint focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15 ${radius} ${
             error ? 'border-bad' : 'border-black/[0.12]'
-          }`}
+          } ${trailing ? 'pr-11' : ''}`}
           {...input}
         />
+        {trailing && <div className="absolute inset-y-0 right-1.5 flex items-center">{trailing}</div>}
+        </div>
         {suffix && <Affix side="right">{suffix}</Affix>}
       </div>
       {error && (

@@ -21,7 +21,8 @@ builder.Services.AddIdentityApiEndpoints<AppUser>(options =>
         options.User.RequireUniqueEmail = true;
         options.Password.RequiredLength = 10;
     })
-    .AddEntityFrameworkStores<AppDbContext>();
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddUserManager<AppUserManager>(); // a new password ends the account's other sessions
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.Name = "bt_session";

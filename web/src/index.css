@@ -208,6 +208,18 @@
 }
 .popover[data-ending-style] { transition-duration: 150ms; }
 
+/* Modal dialog: the backdrop fades, the panel fades and settles from 96%. Exit is quicker than entry. */
+.dialog-backdrop { transition: opacity 200ms var(--ease-out); }
+.dialog-backdrop[data-starting-style],
+.dialog-backdrop[data-ending-style] { opacity: 0; }
+.dialog {
+  transition: opacity 200ms var(--ease-out), scale 200ms var(--ease-out);
+}
+.dialog[data-starting-style],
+.dialog[data-ending-style] { opacity: 0; scale: 0.96; }
+.dialog-backdrop[data-ending-style],
+.dialog[data-ending-style] { transition-duration: 150ms; }
+
 /* Materials: translucent chrome that content scrolls under (apple-design §12).
    Solid when the visitor asks for less transparency or more contrast. */
 @utility material {
