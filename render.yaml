@@ -1,0 +1,23 @@
+# Render Blueprint for the API (see docs/deployment.md).
+# The web app is hosted on Vercel and proxies /api here; the database is on Neon. Both are outside this file.
+services:
+  - type: web
+    name: businesstwin-api          # gives https://businesstwin-api.onrender.com; if taken, update web/vercel.json
+    runtime: docker
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: ./api
+    region: frankfurt               # EU (GDPR), close to the Neon database in eu-central-1
+    plan: free
+    healthCheckPath: /api/health/live   # liveness without a database query, so Neon can pause when idle
+    buildFilter:
+      paths:
+        - api/**
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: PORT                   # the .NET container listens on 8080
+        value: "8080"
+      - key: Database__MigrateOnStartup
+        value: "true"
+      - key: ConnectionStrings__Default
+        sync: false                 # entered in the Render dashboard, never in the repo

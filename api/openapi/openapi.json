@@ -395,6 +395,18 @@
         }
       }
     },
+    "/api/health/live": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/baseline": {
       "get": {
         "tags": [

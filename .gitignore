@@ -16,3 +16,4 @@ dist/
 # Editors / OS
 .idea/
 .DS_Store
+.neon

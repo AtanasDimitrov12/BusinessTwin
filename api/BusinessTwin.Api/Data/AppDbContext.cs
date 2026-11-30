@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BusinessTwin.Api.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<AppUser>(options)
+public class AppDbContext(DbContextOptions<AppDbContext> options)
+    : IdentityDbContext<AppUser>(options), IDataProtectionKeyContext
 {
     private const string Money = "numeric(14,2)";
     private const string Quantity = "numeric(12,4)";
@@ -19,6 +21,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<ScenarioChange> Changes => Set<ScenarioChange>();
     public DbSet<ChangeEstimate> Estimates => Set<ChangeEstimate>();
     public DbSet<UserSession> Sessions => Set<UserSession>();
+
+    /// <summary>
+    /// ASP.NET Core Data Protection keys (they encrypt the session cookie). Kept in the database so a restarted or
+    /// redeployed container can still read cookies it issued before; otherwise every restart signs everyone out.
+    /// </summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

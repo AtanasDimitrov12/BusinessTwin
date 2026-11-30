@@ -41,6 +41,10 @@ dotnet user-secrets --project BusinessTwin.Api set ConnectionStrings:Default \
 dotnet run --project BusinessTwin.Api        # http://localhost:5175, OpenAPI at /openapi/v1.json
 ```
 
+## Hosting
+
+Free test hosting: web app on Vercel, API on Render (Frankfurt), PostgreSQL on Neon (Frankfurt). Config in `web/vercel.json` and `render.yaml`; step-by-step guide in [`docs/deployment.md`](docs/deployment.md).
+
 ## Everyday commands
 
 | Task | Command |

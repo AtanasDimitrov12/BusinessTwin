@@ -21,6 +21,7 @@ The motivating example (Design Challenge): a salon with 4 workers at ~100 custom
   - Signed-in devices: server-side sessions (`user_sessions`, cookie `SessionStore`); sidebar lists devices and signs them out. Change password in a sidebar modal (`POST /api/auth/password`; keeps this device signed in, warns first, then signs out the others). `AppUserManager` ends sessions on every password change (others) and reset (all).
   - Web app (one design system since 15 Nov 2026: hair-colour swatch tints, black pill actions, Archivo, coral/teal case colours, a shared plume chart; landing page with a colour-band story and a live demo from pre-computed engine runs; see `docs/ux-design-research.md`; logo in `web/public/brand/`): public landing page, sign-in, 5-step setup wizard, baseline dashboard with business map, decision builder with live three-case preview, outcome page (charts, waterfall, cash warning, month table), plans comparison (pick plans to compare, case switch, common comparison period, sort, highlight conditions, sideways scroll), assumptions page. Design rationale: `docs/ux-design-research.md`.
   - Account deletion: `DELETE /api/auth/account` (cascades to all owner data) with a sidebar action in the web app.
+  - Hosting prepared (30 Nov 2026): Vercel (web, proxies `/api`) + Render (API, Frankfurt) + Neon (PostgreSQL, Frankfurt); `render.yaml`, `web/vercel.json`, `docs/deployment.md`. Data Protection keys in the DB, forwarded proto trusted, `/api/health/live` for health checks.
   - Next: usability test with salon owners; adviser read-only sharing (later).
   - Before changing change types, engine rules, the schema or DTOs, read *Maintenance notes* in `docs/architecture.md`.
 - Next research step: verify the calculation model with hand-worked reference cases, which become the engine's unit tests.
@@ -93,4 +94,5 @@ Open question: the research may show it is better to build the **hire decision f
 - `docs/calculation-model.md` – inputs, formulas and indicators of the scenario engine
 - `docs/process-bpmn.md` – the to-be decision process and how it maps to screens and endpoints
 - `docs/ux-design-research.md` – UI techniques researched for the web app, the visual system, and references
+- `docs/deployment.md` – free test hosting (Vercel + Render + Neon), step by step
 - `docs/bpmn/Business_Twin_BPMN_v2.bpmn` – BPMN source file

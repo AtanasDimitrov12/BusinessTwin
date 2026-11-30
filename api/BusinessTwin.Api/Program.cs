@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 using BusinessTwin.Api.Data;
 using BusinessTwin.Api.Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -13,6 +15,22 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(options => options
     .UseNpgsql(builder.Configuration.GetConnectionString("Default"))
     .UseSnakeCaseNamingConvention());
+
+// Cookie encryption keys live in the database, so sign-ins survive restarts and redeploys (free hosts restart often).
+// Without a connection string (build-time OpenAPI generation, API tests) they stay in memory.
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("BusinessTwin");
+if (!string.IsNullOrEmpty(builder.Configuration.GetConnectionString("Default")))
+    dataProtection.PersistKeysToDbContext<AppDbContext>();
+
+// Behind a hosting proxy (Render) TLS ends at the proxy, which forwards the original scheme in X-Forwarded-Proto.
+// Trusting it lets HTTPS redirection and Secure cookies see the request as HTTPS. The container is only reachable
+// through that proxy, and only the scheme is taken from the header (no client IP is used or stored).
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 // Authentication: ASP.NET Core Identity with an HTTP-only session cookie.
 builder.Services.AddAuthorization();
@@ -73,6 +91,7 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
 }
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 if (app.Environment.IsDevelopment())
 {
@@ -114,6 +133,11 @@ app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
     await db.Database.CanConnectAsync(ct)
         ? Results.Ok(new HealthDto("ok", "up"))
         : Results.Json(new HealthDto("degraded", "down"), statusCode: StatusCodes.Status503ServiceUnavailable))
+    .WithTags("Health");
+
+// Liveness only: does not touch the database. For the host's health checks and uptime pings, so they do not keep a
+// serverless database (Neon) awake and use up its free compute hours.
+app.MapGet("/api/health/live", () => Results.Ok(new HealthDto("ok", "not checked")))
     .WithTags("Health");
 
 app.MapControllers();

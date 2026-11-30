@@ -32,7 +32,7 @@ ASP.NET Identity creates `roles` / `user_roles` tables, but the code never uses 
 | API contract | OpenAPI document written at build time to `api/openapi/openapi.json`. TypeScript types are generated with `openapi-typescript` into `web/src/api/schema.d.ts`. Calls go through `openapi-fetch` |
 | Dev environment | `docker-compose.yml` runs the API and PostgreSQL. The web app runs separately with `npm run dev`, and Vite proxies `/api` |
 | CI | GitHub Actions (`.github/workflows/ci.yml`): build the API, run tests, check the OpenAPI document is current, check the generated TS types are current, lint and build the web app |
-| Hosting / deployment | **Not set up.** There is a production-ready `api/Dockerfile` (multi-stage, non-root `app` user) and production branches in `Program.cs` (HSTS, HTTPS redirect, optional CORS). There is no deployment pipeline, infrastructure-as-code or hosting configuration. EU hosting is a design decision, not something that exists yet |
+| Hosting / deployment | **Prepared, not yet deployed** (30 Nov 2026): web app on Vercel (`web/vercel.json`, proxies `/api`), API on Render free plan in Frankfurt (`render.yaml`, `api/Dockerfile`), PostgreSQL on Neon in Frankfurt. Guide in `docs/deployment.md` |
 
 ### Key libraries and versions
 
@@ -214,6 +214,7 @@ Source: the controllers in `api/BusinessTwin.Api/Controllers/`, the minimal APIs
 | Method | Path | Purpose | Auth |
 |---|---|---|---|
 | GET | `/api/health` | Health check, including whether the database is reachable (503 if not) | No |
+| GET | `/api/health/live` | Liveness only, no database query (for host health checks and uptime pings) | No |
 | GET | `/api/business` | Get the owner's business (404 if none) | Yes |
 | PUT | `/api/business` | Create or update name and staff count (version-checked) | Yes |
 | DELETE | `/api/business` | Delete the business with its baseline and all plans, keeping the account | Yes |
@@ -280,7 +281,7 @@ Errors are RFC problem details. An edit conflict returns 409 with `code: "edit-c
 | F21 | **Exact money end to end** (decimal strings in JSON, OpenAPI `format: decimal`) | `Infrastructure/DecimalJson.cs`, `web/src/lib/format.ts` | Complete |
 | F22 | **Contract-first types** with a CI drift check | `api/openapi/openapi.json`, `web/src/api/schema.d.ts`, `ci.yml` | Complete |
 | F23 | **Adviser read-only sharing** | — | Not started |
-| F24 | **Deployment to EU hosting** | `api/Dockerfile` only | Not started |
+| F24 | **Deployment to EU hosting** | `render.yaml`, `web/vercel.json`, `api/Dockerfile`, `docs/deployment.md` | Partial: config ready, not deployed yet |
 | F25 | **Other business types and data import** | `business_type` column defaults to `"salon"`, no UI to change it | Not started |
 
 ---
@@ -362,7 +363,7 @@ Other commands: `npm run gen:api` (regenerate TS types after an API build), `npm
 
 There are no `TODO`, `FIXME` or `HACK` comments in the source. The items below come from reading the code and `docs/architecture.md` ("Open design questions").
 
-1. **No deployment.** There is no hosting setup, deployment pipeline or production config. The EU hosting requirement is not met yet. `appsettings.json` has no production values. Production needs `SSL Mode=Require` in the connection string, according to the docs.
+1. **Not deployed yet.** Hosting config is ready (Vercel + Render + Neon, see `docs/deployment.md`) but the services have not been created. Free-tier limits apply: Render cold starts after about 15 minutes idle, no backups.
 2. **Password reset flow is incomplete.** `/forgotPassword` and `/resetPassword` are exposed, but there is no UI and no `IEmailSender`, so codes are not sent **(assumed: the default no-op sender)**. The same applies to email confirmation.
 3. **Unused Identity endpoints are public.** Bearer-token login and `/refresh`, `/manage/2fa` and `/confirmEmail` are mapped by `MapIdentityApi` but the app does not use them. This is extra attack surface to review or remove.
 4. **Draft plans are unused.** `ScenarioStatus.Draft` exists and the API accepts it, but the UI always saves `saved`.
