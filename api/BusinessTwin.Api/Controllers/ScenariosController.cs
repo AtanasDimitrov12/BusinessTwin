@@ -1,5 +1,6 @@
 using BusinessTwin.Api.Contracts;
 using BusinessTwin.Api.Data;
+using BusinessTwin.Api.Infrastructure;
 using BusinessTwin.Engine;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -58,12 +59,17 @@ public class ScenariosController(AppDbContext db, OwnerScope owner) : Controller
 
         var scenario = await LoadAsync(id, tracking: true, ct);
         if (scenario is null) return NotFound();
+        // The version bump also guards the changes: they are replaced in the same transaction as the scenario row.
+        if (EditConflict.Claim(scenario, request.Version) is { } refused) return refused;
 
         scenario.Name = request.Name.Trim();
         scenario.HorizonMonths = request.HorizonMonths;
         scenario.Status = request.Status;
         db.Changes.RemoveRange(scenario.Changes);
+        // New rows already carry an id (Guid v7), so EF would take them for existing rows and UPDATE them;
+        // adding them explicitly makes it INSERT.
         scenario.Changes = request.Changes.Select(EngineMapping.ToEntity).ToList();
+        db.Changes.AddRange(scenario.Changes);
         await db.SaveChangesAsync(ct);
         return EngineMapping.ToDto(scenario);
     }
@@ -79,15 +85,25 @@ public class ScenariosController(AppDbContext db, OwnerScope owner) : Controller
         return NoContent();
     }
 
-    /// <summary>Month-by-month results of a saved scenario for the three cases, compared with the baseline.</summary>
+    /// <summary>
+    /// Month-by-month results of a saved scenario for the three cases, compared with the baseline.
+    /// <paramref name="months"/> limits the run to the plan's first months, so plans of different lengths
+    /// can be compared over a common period (1 to the plan's own horizon; default: the whole horizon).
+    /// </summary>
     [HttpGet("{id:guid}/results")]
-    public async Task<ActionResult<SimulationResultDto>> Results(Guid id, CancellationToken ct)
+    public async Task<ActionResult<SimulationResultDto>> Results(Guid id, [FromQuery] int? months, CancellationToken ct)
     {
         var scenario = await LoadAsync(id, tracking: false, ct);
         if (scenario is null) return NotFound();
+        if (months is < 1 || months > scenario.HorizonMonths)
+        {
+            ModelState.AddModelError(nameof(months), $"Compare over 1 to {scenario.HorizonMonths} months for this plan.");
+            return ValidationProblem(ModelState);
+        }
 
         var changes = scenario.Changes.Select(EngineMapping.ToDto).Select(EngineMapping.ToEngine).ToList();
-        var result = ScenarioEngine.Simulate(new ScenarioInput(EngineMapping.ToEngine(scenario.Baseline!), changes, scenario.HorizonMonths));
+        var input = new ScenarioInput(EngineMapping.ToEngine(scenario.Baseline!), changes, scenario.HorizonMonths);
+        var result = ScenarioEngine.Simulate(months is { } m ? input.FirstMonths(m) : input);
         return ResultMapping.ToDto(result);
     }
 

@@ -1,7 +1,4 @@
-import '@fontsource-variable/fraunces'
-import '@fontsource-variable/inter'
-import '@fontsource/dm-mono/400.css'
-import '@fontsource/dm-mono/500.css'
+import '@fontsource-variable/archivo/wdth.css'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -9,8 +6,10 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App.tsx'
 import './index.css'
 
+// Refetch on focus: coming back to a tab shows what was saved on another device meanwhile. Edit forms copy their
+// values when they open, so a refetch never overwrites what the owner is typing (saves are version-checked).
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } },
+  defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: true, retry: 1 } },
 })
 
 createRoot(document.getElementById('root')!).render(

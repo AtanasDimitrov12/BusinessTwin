@@ -1,13 +1,13 @@
 /** Chart colours, matching the design tokens in index.css. */
 export const chartColors = {
-  navy: '#012856',
-  navySoft: '#c5d5ec',
-  amber: '#c8652a',
-  good: '#2d7a4f',
-  bad: '#b8392a',
-  grid: '#ede9e3',
-  axis: '#8f8981',
-  ink: '#1c1a17',
+  accent: '#000000',
+  accentSoft: '#b9d3f5',
+  amber: '#c85a12',
+  good: '#00a088',
+  bad: '#c9381f',
+  grid: '#eceef1',
+  axis: '#8a8f98',
+  ink: '#000000',
 }
 
 export const axisProps = {

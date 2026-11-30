@@ -2,8 +2,10 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using BusinessTwin.Api.Data;
 using BusinessTwin.Api.Infrastructure;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,7 +21,8 @@ builder.Services.AddIdentityApiEndpoints<AppUser>(options =>
         options.User.RequireUniqueEmail = true;
         options.Password.RequiredLength = 10;
     })
-    .AddEntityFrameworkStores<AppDbContext>();
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddUserManager<AppUserManager>(); // a new password ends the account's other sessions
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.Name = "bt_session";
@@ -31,6 +34,12 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
     options.SlidingExpiration = true;
 });
+
+// Sign-in tickets live in the database (user_sessions), so the owner can see and sign out their devices.
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<SessionStore>();
+builder.Services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
+    .Configure<SessionStore>((options, store) => options.SessionStore = store);
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<OwnerScope>();
@@ -46,6 +55,7 @@ builder.Services.AddControllers().AddJsonOptions(o => ConfigureJson(o.JsonSerial
 builder.Services.ConfigureHttpJsonOptions(o => ConfigureJson(o.SerializerOptions));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<InvalidScenarioHandler>();
+builder.Services.AddExceptionHandler<EditConflict.Handler>();
 
 // OpenAPI: the web app generates its TypeScript types from this document (also written at build time to api/openapi/).
 builder.Services.AddOpenApi(options => options.AddSchemaTransformer<DecimalAsStringSchemaTransformer>());
@@ -111,3 +121,6 @@ app.MapControllers();
 app.Run();
 
 record HealthDto(string Status, string Database);
+
+/// <summary>Entry point; public so the API tests can host the app in memory.</summary>
+public partial class Program;

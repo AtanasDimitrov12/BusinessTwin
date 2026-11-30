@@ -1,97 +1,238 @@
 @import 'tailwindcss';
 
 /*
- * Business Twin design tokens. Palette and type follow the Figma Make prototype:
- * warm paper background, navy for structure, amber for "what changes", green/red only for good/bad.
+ * Business Twin design tokens (since 15 Nov 2026, see docs/ux-design-research.md). One system for the landing page
+ * and the app: a salon's hair-colour swatch ring. White and near-white grounds, black type and black actions, soft
+ * swatch tints (mint, sky, lilac, peach) as colour fields, coral for "worse" and the bad case, the logo's teal for
+ * "better" and the good case, amber for "what a decision changes". Archivo throughout: condensed and heavy for
+ * display, normal width for text and UI. Edges are crisp 1px lines; floating layers cast a real offset shadow.
  * Light theme only. Text colours meet WCAG 2.2 AA contrast on canvas and surface.
  */
 @theme {
-  --font-sans: 'Inter Variable', system-ui, sans-serif;
-  --font-display: 'Fraunces Variable', Georgia, serif;
-  --font-mono: 'DM Mono', ui-monospace, monospace;
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  --font-display: 'Archivo Variable', system-ui, sans-serif;
+  --font-mono: var(--font-sans); /* numbers: same face, tabular figures (see base layer) */
 
-  --color-canvas: #f7f5f1;
+  --color-canvas: #f6f7f8;
   --color-surface: #ffffff;
-  --color-ink: #1c1a17;
-  --color-muted: #66615b;
-  --color-faint: #8f8981;
-  --color-line: #e8e3dc;
-  --color-line-soft: #f0ede8;
+  --color-ink: #000000;
+  --color-muted: #555a62;
+  --color-faint: #8a8f98;
+  --color-line: #dfe2e6;
+  --color-line-soft: #eceef1;
 
-  --color-navy: #012856; /* brand navy, from the logo */
-  --color-navy-dark: #001c3f;
-  --color-navy-50: #eef2f8;
-  --color-navy-100: #e3eaf5;
-  --color-navy-200: #c5d5ec;
+  --color-accent: #000000; /* actions, selection and focus are black, as on the landing page */
+  --color-accent-dark: #000000;
+  --color-accent-50: #eef4fd; /* sky swatch tints for selected and derived states */
+  --color-accent-100: #dceafb;
+  --color-accent-200: #b9d3f5;
 
-  --color-amber: #c8652a;
-  --color-amber-dark: #8b4513;
-  --color-amber-50: #fef3e8;
-  --color-amber-200: #f0c9a0;
+  --color-teal: #00b598; /* logo teal: the optimistic line and "better" fills (not for small text) */
 
-  --color-good: #2d7a4f;
-  --color-good-dark: #1f6640;
-  --color-good-50: #e6f7ee;
-  --color-good-200: #a8dabc;
+  /* Landing page swatches (hair-colour ring): soft tints that give each part of the story its own colour field.
+     Lines and text on them use the -strong variants, which keep at least 3:1 (graphics) or 4.5:1 (text). */
+  --color-swatch-mint: #dcf4eb;
+  --color-swatch-sky: #dceafb;
+  --color-swatch-lilac: #e9e2fa;
+  --color-swatch-peach: #ffe2d4;
+  --color-coral: #ff6b57;
+  --color-coral-strong: #c9381f;
+  --color-teal-strong: #007a66;
 
-  --color-bad: #b8392a;
-  --color-bad-50: #fef2f2;
-  --color-bad-200: #f5c5c0;
+  --color-amber: #b84c00;
+  --color-amber-dark: #8a3900;
+  --color-amber-50: #fff4e8;
+  --color-amber-200: #ffd3a8;
 
-  --shadow-card: 0 1px 2px rgb(28 26 23 / 0.04), 0 4px 16px rgb(28 26 23 / 0.04);
-  --shadow-lift: 0 2px 4px rgb(28 26 23 / 0.05), 0 16px 40px rgb(27 61 110 / 0.12);
+  --color-good: #007a64; /* teal, darkened for text contrast */
+  --color-good-dark: #005c4b;
+  --color-good-50: #e2f6f1;
+  --color-good-200: #a3e2d3;
 
-  --animate-rise: rise 0.5s ease-out both;
+  --color-bad: #c9381f; /* coral, darkened for text contrast */
+  --color-bad-50: #fff0eb;
+  --color-bad-200: #ffc7b6;
+
+  /* Crisp edges instead of the soft-shadow card kit; real offset shadows only on layers that float. */
+  --shadow-card: 0 0 0 1px var(--color-line);
+  --shadow-lift: 0 0 0 1px rgb(0 0 0 / 0.08), 0 14px 32px -10px rgb(0 0 0 / 0.28);
+
+  --radius-card: 1.25rem;
+
+  /* Motion tokens (Emil Kowalski's design-engineering rules, .claude/skills/emil-design-eng).
+     Built-in CSS easings are too weak; enter/exit uses a strong ease-out, on-screen movement ease-in-out,
+     the mobile drawer an iOS-like curve. UI motion stays under 300ms; marketing reveals may run longer. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --animate-rise: rise 240ms var(--ease-out) both;
+  --animate-rise-slow: rise 600ms var(--ease-out) both;
+
   @keyframes rise {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }
 
 @layer base {
-  :root { color-scheme: light; }
-  html { scroll-behavior: smooth; }
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    /* controls give their own :active feedback */
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Controls: no 300ms double-tap wait, and a long press does not select the label. Links stay selectable. */
+  button,
+  [role='button'],
+  [role='radio'],
+  summary {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  a {
+    touch-action: manipulation;
+  }
+
+  /* iOS Safari zooms into inputs under 16px and does not zoom back out. */
+  @media (pointer: coarse) {
+
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+
   body {
     @apply bg-canvas text-ink font-sans antialiased;
+    font-size: 1rem;
+    line-height: 1.47;
+    letter-spacing: 0;
   }
+  /* Tracking is size-specific: large text tightens, small text stays near zero. Utilities override these. */
+  h1, h2, h3, .font-display { letter-spacing: -0.015em; }
+  h1 { letter-spacing: -0.025em; }
+  .text-xs, .text-sm { letter-spacing: 0.005em; } /* small text: slightly open, never tight */
+  .font-mono { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
   :focus-visible {
-    outline: 2px solid var(--color-navy);
+    outline: 3px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
     outline-offset: 2px;
-    border-radius: 6px;
   }
-  ::selection { background: var(--color-amber-200); }
+
+  ::selection {
+    background: var(--color-amber-200);
+  }
 }
 
-/* Scroll reveals on the landing page (see lib/useReveal.ts). Animations, not transitions, so they
-   do not interfere with hover transitions on the same elements. */
-@keyframes reveal-up {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
+/* Landing-page plume (pages/landing/Plume.tsx): the clip slides right as the story moves through the months,
+   and each step's notes fade in once the line has arrived. */
+.plume-reveal {
+  transform-origin: 0 0;
+  transition: transform 800ms var(--ease-in-out);
 }
-@keyframes reveal-grow-x {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
+.plume-note { animation: fade-in 300ms var(--ease-out) 300ms both; }
+
+/* Reduced motion means fewer and gentler animations, not none: keep fades that help reading, drop movement. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
-[data-reveal]:not([data-inview]),
-[data-reveal-children]:not([data-inview]) > * { opacity: 0; }
-[data-reveal][data-inview],
-[data-reveal-children][data-inview] > * { animation: reveal-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-[data-reveal-bars] .reveal-bar { transform-origin: left; }
-[data-reveal-bars]:not([data-inview]) .reveal-bar { transform: scaleX(0); }
-[data-reveal-bars][data-inview] .reveal-bar { animation: reveal-grow-x 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-/* Stagger: one item after another. */
-[data-reveal-children] > :nth-child(2), [data-reveal-bars] > :nth-child(2) .reveal-bar { animation-delay: 90ms; }
-[data-reveal-children] > :nth-child(3), [data-reveal-bars] > :nth-child(3) .reveal-bar { animation-delay: 180ms; }
-[data-reveal-children] > :nth-child(4), [data-reveal-bars] > :nth-child(4) .reveal-bar { animation-delay: 270ms; }
-[data-reveal-children] > :nth-child(5), [data-reveal-bars] > :nth-child(5) .reveal-bar { animation-delay: 360ms; }
-[data-reveal-children] > :nth-child(6), [data-reveal-bars] > :nth-child(6) .reveal-bar { animation-delay: 450ms; }
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  [data-reveal-children] > *, [data-reveal-bars] .reveal-bar { animation-delay: 0ms !important; }
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  html {
+    scroll-behavior: auto;
   }
+
+  .animate-rise,
+  .animate-rise-slow {
+    animation: fade-in 200ms ease both !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-property: color, background-color, border-color, opacity, box-shadow !important;
+  }
+}
+/* Tooltips (components/ui/Tooltip.tsx). `transform` places it beside the trigger; `scale` and `translate` animate the
+   entrance from the trigger's side, 125ms with the strong ease-out. Exit is instant: the tooltip simply unmounts. */
+.tooltip {
+  transform: translate(-50%, -100%);
+  transform-origin: bottom center;
+  transition: opacity 125ms var(--ease-out), scale 125ms var(--ease-out), translate 125ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    scale: 0.97;
+    translate: 0 2px;
+  }
+}
+.tooltip[data-side='bottom'] {
+  transform: translate(-50%, 0);
+  transform-origin: top center;
+  @starting-style {
+    translate: 0 -2px;
+  }
+}
+.tooltip[data-instant] { transition-duration: 0ms; }
+
+/* Popovers (Base UI): grow out of the trigger (--transform-origin), 200ms strong ease-out in, a quicker 150ms out. */
+.popover {
+  transform-origin: var(--transform-origin);
+  transition: opacity 200ms var(--ease-out), scale 200ms var(--ease-out);
+}
+.popover[data-starting-style],
+.popover[data-ending-style] {
+  opacity: 0;
+  scale: 0.96;
+}
+.popover[data-ending-style] { transition-duration: 150ms; }
+
+/* Modal dialog: the backdrop fades, the panel fades and settles from 96%. Exit is quicker than entry. */
+.dialog-backdrop { transition: opacity 200ms var(--ease-out); }
+.dialog-backdrop[data-starting-style],
+.dialog-backdrop[data-ending-style] { opacity: 0; }
+.dialog {
+  transition: opacity 200ms var(--ease-out), scale 200ms var(--ease-out);
+}
+.dialog[data-starting-style],
+.dialog[data-ending-style] { opacity: 0; scale: 0.96; }
+.dialog-backdrop[data-ending-style],
+.dialog[data-ending-style] { transition-duration: 150ms; }
+
+/* Materials: translucent chrome that content scrolls under (apple-design §12).
+   Solid when the visitor asks for less transparency or more contrast. */
+@utility material {
+  background-color: rgb(255 255 255 / 0.94);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+@utility material-dark {
+  background-color: rgb(0 0 0 / 0.86);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .material { background-color: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .material-dark { background-color: #000; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

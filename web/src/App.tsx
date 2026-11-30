@@ -21,8 +21,8 @@ export default function App() {
     <Suspense fallback={<FullPageSpinner />}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<GuestOnly><AuthPage mode="signIn" /></GuestOnly>} />
-        <Route path="/register" element={<GuestOnly><AuthPage mode="register" /></GuestOnly>} />
+        <Route path="/login" element={<GuestOnly><AuthPage key="signIn" mode="signIn" /></GuestOnly>} />
+        <Route path="/register" element={<GuestOnly><AuthPage key="register" mode="register" /></GuestOnly>} />
         <Route path="/app" element={<RequireAuth />}>
           <Route path="setup" element={<SetupRoute />} />
           <Route element={<RequireBaseline />}>
@@ -44,7 +44,7 @@ export default function App() {
 
 function FullPageSpinner() {
   return (
-    <div className="flex min-h-screen items-center justify-center">
+    <div className="flex min-h-dvh items-center justify-center">
       <Spinner />
     </div>
   )

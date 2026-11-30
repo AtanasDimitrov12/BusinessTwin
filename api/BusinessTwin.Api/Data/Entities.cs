@@ -26,7 +26,7 @@ public enum ChangeType
     Marketing,
 }
 
-public class Business
+public class Business : IVersioned
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public required string OwnerId { get; set; }
@@ -35,12 +35,13 @@ public class Business
     public string BusinessType { get; set; } = "salon";
     public int StaffCount { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int Version { get; set; }
 
     public Baseline? Baseline { get; set; }
 }
 
 /// <summary>Today's monthly picture of the business. One per business in the PoC.</summary>
-public class Baseline
+public class Baseline : IVersioned
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid BusinessId { get; set; }
@@ -59,12 +60,13 @@ public class Baseline
     public Dictionary<string, SourceLabel> InputSources { get; set; } = [];
 
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int Version { get; set; }
 
     public List<Scenario> Scenarios { get; set; } = [];
 }
 
 /// <summary>A named what-if on a baseline.</summary>
-public class Scenario
+public class Scenario : IVersioned
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid BaselineId { get; set; }
@@ -73,6 +75,7 @@ public class Scenario
     public int HorizonMonths { get; set; } = 12;
     public ScenarioStatus Status { get; set; } = ScenarioStatus.Draft;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int Version { get; set; }
 
     public List<ScenarioChange> Changes { get; set; } = [];
 }
@@ -103,4 +106,25 @@ public class ChangeEstimate
     public decimal Pessimistic { get; set; }
     public decimal Expected { get; set; }
     public decimal Optimistic { get; set; }
+}
+
+/// <summary>
+/// One signed-in browser (table "user_sessions"). The session cookie only carries <see cref="Key"/>; the sign-in
+/// ticket lives here, so the owner can see their devices and sign one out. Deleted with the user.
+/// Privacy: only a coarse device label is kept (no IP address, no full user agent); expired rows are removed.
+/// </summary>
+public class UserSession
+{
+    /// <summary>Public id, shown to the owner's own browser to sign a device out.</summary>
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    /// <summary>Secret lookup key carried (encrypted) in the cookie. Never returned by the API.</summary>
+    public required string Key { get; set; }
+    public required string UserId { get; set; }
+    public AppUser? User { get; set; }
+    /// <summary>E.g. "Chrome on Windows".</summary>
+    public required string Device { get; set; }
+    public required byte[] Ticket { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset LastSeenAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? ExpiresAt { get; set; }
 }

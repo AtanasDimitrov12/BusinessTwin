@@ -1,4 +1,4 @@
-import { ArrowRight, Pencil } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { BaselineDto, BaselineSummaryDto, BusinessDto } from '../../api/client'
 import { BusinessMap } from '../../components/BusinessMap'
@@ -27,7 +27,7 @@ export function BaselinePage({ business, baseline }: { business: BusinessDto; ba
               <Pencil size={15} /> Correct figures
             </ButtonLink>
             <ButtonLink to="/app/decide">
-              Test a decision <ArrowRight size={16} />
+              Test a decision
             </ButtonLink>
           </>
         }
@@ -50,7 +50,7 @@ export function BaselinePage({ business, baseline }: { business: BusinessDto; ba
       {summary.data && <Overview baseline={baseline} summary={summary.data} planCount={plans.data?.length ?? 0} />}
 
       <Card className="mt-6 p-6">
-        <h2 className="font-display text-lg font-semibold">What you entered</h2>
+        <h2 className="font-display text-xl font-bold">What you entered</h2>
         <dl className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
           {baselineFields.map((f) => (
             <div key={f.name}>
@@ -87,11 +87,11 @@ function Overview({ baseline, summary: s, planCount }: { baseline: BaselineDto; 
 
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="p-6 lg:col-span-7">
-          <h2 className="font-display text-lg font-semibold">Business map</h2>
+          <h2 className="font-display text-xl font-bold">Business map</h2>
           <p className="mb-5 text-xs text-muted">How your numbers connect, from customers to the monthly result.</p>
           <BusinessMap
             capacityLimited={limited}
-            resultTone={isNegative(s.monthlyResult) ? 'bad' : 'navy'}
+            resultTone={isNegative(s.monthlyResult) ? 'bad' : 'accent'}
             nodes={{
               demand: { value: formatCount(baseline.visitsPerMonth), sub: 'visits wanted / month' },
               capacity: { value: formatCount(s.capacity), sub: 'visits possible / month' },
@@ -124,14 +124,14 @@ function Overview({ baseline, summary: s, planCount }: { baseline: BaselineDto; 
             </p>
           </Card>
 
-          <div className="rounded-2xl bg-navy p-6 text-white shadow-lift">
-            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/60">{limited ? 'Customers you cannot serve' : 'Free capacity'}</div>
-            <div className="mt-1 font-mono text-4xl font-medium">{formatCount(limited ? s.unservedDemand : s.unusedCapacity)}</div>
+          <div className="rounded-[var(--radius-card)] bg-accent p-7 text-white">
+            <div className="text-xs font-semibold text-white/60">{limited ? 'Customers you cannot serve' : 'Free capacity'}</div>
+            <div className="mt-1 font-mono text-5xl font-semibold">{formatCount(limited ? s.unservedDemand : s.unusedCapacity)}</div>
             <div className="mb-6 mt-1 text-sm text-white/70">
               {limited ? 'visits a month: your team is fully booked' : `visits a month unused (${formatPercent(s.utilisation)} booked)`}
             </div>
             <ButtonLink to="/app/decide" variant="light" className="w-full">
-              Test a decision <ArrowRight size={16} />
+              Test a decision
             </ButtonLink>
             {planCount > 0 && (
               <Link to="/app/plans" className="mt-3 block text-center text-sm text-white/75 hover:text-white">

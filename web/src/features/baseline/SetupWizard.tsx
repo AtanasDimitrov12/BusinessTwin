@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
-import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
 import { useForm, useWatch, type Path } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
@@ -8,22 +9,34 @@ import type { BaselineDto, BusinessDto, SourceLabel } from '../../api/client'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { Logo } from '../../components/ui/Logo'
-import { Card, ErrorNote, Eyebrow, InfoBox } from '../../components/ui/primitives'
+import { ConflictNote } from '../../components/ui/ConflictNote'
+import { Card, InfoBox } from '../../components/ui/primitives'
 import { SourceBadge } from '../../components/ui/SourceBadge'
-import { useSaveBusiness } from '../business/business'
-import { useSaveBaseline } from './baseline'
-import { baselineFields, formatField, type BaselineField, type WizardStep } from './fields'
+import { SourcePicker } from '../../components/ui/SourcePicker'
+import { fetchBusiness, useSaveBusiness } from '../business/business'
+import { fetchBaseline, useSaveBaseline } from './baseline'
+import { parseTypedNumber } from '../../lib/numberInput'
+import { baselineFields, formatField, type BaselineField, type FieldDefinition, type WizardStep } from './fields'
 
-// Decimal values stay strings end to end. A comma is accepted as decimal separator and normalised to a dot.
-const decimal = z.string().trim().regex(/^\d+([.,]\d{1,4})?$/, 'Enter a number, e.g. 40.50.')
-const signedDecimal = z.string().trim().regex(/^-?\d+([.,]\d{1,4})?$/, 'Enter a number, e.g. 2000 or -500.')
+// Decimal values stay strings end to end. parseTypedNumber accepts a decimal comma, rejects thousands
+// separators ("9.000" is nine thousand in Dutch, not nine) and normalises to a dot for the API.
+const rulesOf = (f: FieldDefinition) => ({ allowNegative: !!f.allowNegative, ...f.rules })
+const typedNumber = (f: FieldDefinition) =>
+  z.string().superRefine((v, ctx) => {
+    const r = parseTypedNumber(v, rulesOf(f))
+    if (!r.ok) ctx.addIssue({ code: 'custom', message: r.error })
+  })
+const normalise = (f: FieldDefinition, v: string) => {
+  const r = parseTypedNumber(v, rulesOf(f))
+  return r.ok ? r.value : v
+}
 const source = z.enum(['entered', 'estimated', 'sample'])
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Enter the name of your salon.').max(100),
   staffCount: z.string().regex(/^\d{1,2}$/, 'Use a whole number.').refine((v) => v !== '0' && v !== '00', 'At least 1.'),
   values: z.object(
-    Object.fromEntries(baselineFields.map((f) => [f.name, f.allowNegative ? signedDecimal : decimal])) as Record<BaselineField, typeof decimal>,
+    Object.fromEntries(baselineFields.map((f) => [f.name, typedNumber(f)])) as Record<BaselineField, ReturnType<typeof typedNumber>>,
   ),
   sources: z.object(Object.fromEntries(baselineFields.map((f) => [f.name, source])) as Record<BaselineField, typeof source>),
 })
@@ -53,6 +66,11 @@ export function SetupWizard({ business, baseline }: { business: BusinessDto | nu
   const [step, setStep] = useState(0)
   const saveBusiness = useSaveBusiness()
   const saveBaseline = useSaveBaseline()
+  const queryClient = useQueryClient()
+  // The versions these edits started from. Each save sends them; the API refuses a save if another device saved
+  // in between (409 edit-conflict). Updated after every successful save so a retry does not conflict with itself.
+  const versions = useRef({ business: business?.version, baseline: baseline?.version })
+  const [resolving, setResolving] = useState(false)
   const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: initialValues(business, baseline), mode: 'onTouched' })
   const { errors, isSubmitting } = form.formState
   const sources = useWatch({ control: form.control, name: 'sources' })
@@ -67,16 +85,37 @@ export function SetupWizard({ business, baseline }: { business: BusinessDto | nu
     if (await form.trigger(fieldsOf(current.key))) setStep((s) => Math.min(s + 1, steps.length - 1))
   }
 
-  const onSubmit = form.handleSubmit(async (v) => {
-    await saveBusiness.mutateAsync({ name: v.name, staffCount: Number(v.staffCount) })
-    const normalised = Object.fromEntries(baselineFields.map((f) => [f.name, v.values[f.name].replace(',', '.')])) as Record<BaselineField, string>
-    await saveBaseline.mutateAsync({ ...normalised, sources: v.sources })
+  async function saveAll(v: FormValues) {
+    const savedBusiness = await saveBusiness.mutateAsync({ name: v.name, staffCount: Number(v.staffCount), version: versions.current.business })
+    versions.current.business = savedBusiness?.version
+    const normalised = Object.fromEntries(baselineFields.map((f) => [f.name, normalise(f, v.values[f.name])])) as Record<BaselineField, string>
+    const savedBaseline = await saveBaseline.mutateAsync({ ...normalised, sources: v.sources, version: versions.current.baseline })
+    versions.current.baseline = savedBaseline?.version
     navigate('/app')
-  })
+  }
+  const onSubmit = (e?: React.BaseSyntheticEvent) => form.handleSubmit(saveAll)(e)
+
+  /** After an edit conflict: fetch what is saved now. Either show it (dropping these edits) or save over it. */
+  const resolveConflict = async (keepMine: boolean) => {
+    setResolving(true)
+    try {
+      const [latestBusiness, latestBaseline] = await Promise.all([
+        queryClient.fetchQuery({ queryKey: ['business'], queryFn: fetchBusiness, staleTime: 0 }),
+        queryClient.fetchQuery({ queryKey: ['baseline'], queryFn: fetchBaseline, staleTime: 0 }),
+      ])
+      versions.current = { business: latestBusiness?.version, baseline: latestBaseline?.version }
+      saveBusiness.reset()
+      saveBaseline.reset()
+      if (keepMine) await onSubmit()
+      else form.reset(initialValues(latestBusiness, latestBaseline))
+    } finally {
+      setResolving(false)
+    }
+  }
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <header className="border-b border-line bg-surface">
+    <div className="min-h-dvh bg-canvas">
+      <header className="material sticky top-0 z-30 border-b border-black/[0.06]">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-4 px-4 py-3 sm:px-6">
           <Logo to={baseline ? '/app' : '/'} />
           <ol className="ml-auto flex items-center gap-2 sm:gap-3" aria-label="Setup steps">
@@ -87,11 +126,11 @@ export function SetupWizard({ business, baseline }: { business: BusinessDto | nu
                   onClick={() => i < step && setStep(i)}
                   disabled={i > step}
                   aria-current={i === step ? 'step' : undefined}
-                  className={`flex items-center gap-1.5 text-xs font-medium ${i === step ? 'text-navy' : i < step ? 'text-muted hover:text-navy' : 'text-faint'}`}
+                  className={`flex items-center gap-1.5 text-xs font-medium ${i === step ? 'text-accent' : i < step ? 'text-muted hover:text-accent' : 'text-faint'}`}
                 >
                   <span
-                    className={`flex size-6 items-center justify-center rounded-full border text-[11px] font-bold ${
-                      i === step ? 'border-navy bg-navy text-white' : i < step ? 'border-good-200 bg-good-50 text-good' : 'border-line bg-surface'
+                    className={`flex size-6 items-center justify-center rounded-full border text-[11px] font-semibold ${
+                      i === step ? 'border-accent bg-accent text-white' : i < step ? 'border-transparent bg-good-50 text-good' : 'border-black/[0.12] bg-surface'
                     }`}
                   >
                     {i < step ? <Check size={12} /> : i + 1}
@@ -104,12 +143,9 @@ export function SetupWizard({ business, baseline }: { business: BusinessDto | nu
         </div>
       </header>
 
-      <main className="mx-auto max-w-xl px-4 py-10 sm:px-6 sm:py-14">
-        <Eyebrow className="mb-2 text-amber">
-          Step {step + 1} of {steps.length}
-        </Eyebrow>
-        <h1 className="font-display text-3xl font-semibold leading-tight">{current.title}</h1>
-        <p className="mb-8 mt-2 text-muted">{current.intro}</p>
+      <main className="mx-auto max-w-xl px-4 py-12 sm:px-6 sm:py-16">
+        <h1 className="font-display font-extrabold font-stretch-[72%] leading-[0.95] tracking-[-0.015em] text-[2.75rem]">{current.title}</h1>
+        <p className="mb-9 mt-3 text-[17px] text-muted">{current.intro}</p>
 
         <form onSubmit={(e) => onSubmit(e).catch(() => {})} noValidate className="space-y-5">
           {current.key === 'salon' && (
@@ -123,7 +159,7 @@ export function SetupWizard({ business, baseline }: { business: BusinessDto | nu
                 error={errors.staffCount?.message}
               />
               {!baseline && (
-                <InfoBox tone="navy">
+                <InfoBox tone="accent">
                   The next steps start with a <strong>sample salon</strong>. Replace each value with your own; until then it stays marked as a sample.
                 </InfoBox>
               )}
@@ -139,21 +175,14 @@ export function SetupWizard({ business, baseline }: { business: BusinessDto | nu
                 hint={f.hint}
                 prefix={f.prefix}
                 suffix={f.suffix}
-                inputMode="decimal"
+                inputMode={f.allowNegative ? 'text' : 'decimal'}
                 error={errors.values?.[f.name]?.message}
                 aside={
-                  sources[f.name] === 'sample' ? (
-                    <SourceBadge source="sample" />
-                  ) : (
-                    <select
-                      aria-label={`How sure are you about ${f.label}?`}
-                      className="rounded-lg border border-line bg-surface px-2 py-1 text-xs text-muted"
-                      {...form.register(`sources.${f.name}`)}
-                    >
-                      <option value="entered">I know this</option>
-                      <option value="estimated">My estimate</option>
-                    </select>
-                  )
+                  <SourcePicker
+                    label={`How sure are you about ${f.label}?`}
+                    value={sources[f.name]}
+                    onChange={(v) => form.setValue(`sources.${f.name}`, v, { shouldDirty: true })}
+                  />
                 }
                 {...form.register(`values.${f.name}`, {
                   onChange: () => {
@@ -172,7 +201,7 @@ export function SetupWizard({ business, baseline }: { business: BusinessDto | nu
                   <ReviewRow
                     key={f.name}
                     label={f.label}
-                    value={signedDecimal.safeParse(values[f.name]).success ? formatField(f, values[f.name].trim().replace(',', '.')) : values[f.name]}
+                    value={parseTypedNumber(values[f.name], rulesOf(f)).ok ? formatField(f, normalise(f, values[f.name])) : values[f.name]}
                     badge={<SourceBadge source={sources[f.name]} />}
                   />
                 ))}
@@ -185,7 +214,13 @@ export function SetupWizard({ business, baseline }: { business: BusinessDto | nu
             </>
           )}
 
-          <ErrorNote error={saveBusiness.error ?? saveBaseline.error} />
+          <ConflictNote
+            error={saveBusiness.error ?? saveBaseline.error}
+            what="your figures"
+            busy={resolving || isSubmitting}
+            onLoadLatest={() => resolveConflict(false).catch(() => {})}
+            onKeepMine={() => resolveConflict(true).catch(() => {})}
+          />
 
           <div className="flex justify-between pt-4">
             <Button variant="ghost" onClick={() => (step > 0 ? setStep(step - 1) : navigate(baseline ? '/app' : '/'))}>

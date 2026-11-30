@@ -17,6 +17,7 @@ import type { CaseResultDto, MonthResultDto, SimulationResultDto, WaterfallStepD
 import { formatCount, formatEuroDelta, formatEuroWhole, isNegative, toPlot } from '../../lib/format'
 import { caseLabels } from '../../lib/cases'
 import { ChartTooltip, Legend } from './chartKit'
+import { PlumeChart } from './PlumeChart'
 import { axisProps, chartColors as c, euroTick } from './chartTheme'
 
 // Every chart keeps the API's exact strings next to the plotted numbers; tooltips and labels read the strings.
@@ -42,6 +43,7 @@ export function ImpactChart({ result }: { result: CaseResultDto }) {
           <YAxis tickFormatter={euroTick} width={56} {...axisProps} />
           <ReferenceLine y={0} stroke={c.ink} strokeOpacity={0.25} />
           <Tooltip
+            isAnimationActive={false}
             cursor={{ fill: c.grid, opacity: 0.5 }}
             content={(args: TooltipArgs<(typeof data)[number]>) => {
               const d = datum(args)
@@ -50,19 +52,19 @@ export function ImpactChart({ result }: { result: CaseResultDto }) {
                   active={args.active}
                   title={`Month ${d.month.slice(1)}`}
                   rows={[
-                    { label: 'This month vs baseline', value: formatEuroDelta(d.diffLabel), color: c.navy },
+                    { label: 'This month vs baseline', value: formatEuroDelta(d.diffLabel), color: c.accent },
                     { label: 'Running total', value: formatEuroDelta(d.cumLabel), color: c.amber },
                   ]}
                 />
               ) : null
             }}
           />
-          <Bar dataKey="diff" radius={[5, 5, 0, 0]} maxBarSize={44}>
+          <Bar isAnimationActive={false} dataKey="diff" radius={[5, 5, 0, 0]} maxBarSize={44}>
             {data.map((d) => (
               <Cell key={d.month} fill={isNegative(d.diffLabel) ? c.bad : c.good} fillOpacity={0.8} />
             ))}
           </Bar>
-          <Line type="monotone" dataKey="cum" stroke={c.amber} strokeWidth={2.5} dot={{ r: 3, fill: c.amber, strokeWidth: 0 }} />
+          <Line isAnimationActive={false} type="monotone" dataKey="cum" stroke={c.amber} strokeWidth={2.5} dot={{ r: 3, fill: c.amber, strokeWidth: 0 }} />
         </ComposedChart>
       </ResponsiveContainer>
       <Legend
@@ -99,6 +101,7 @@ export function CashChart({ baseline, result }: { baseline: MonthResultDto[]; re
             label={{ value: 'no cash left', position: 'insideBottomRight', fontSize: 10, fill: c.bad, fontWeight: 600 }}
           />
           <Tooltip
+            isAnimationActive={false}
             content={(args: TooltipArgs<(typeof data)[number]>) => {
               const d = datum(args)
               return d ? (
@@ -107,13 +110,13 @@ export function CashChart({ baseline, result }: { baseline: MonthResultDto[]; re
                   title={`End of month ${d.month.slice(1)}${d.shortfall ? ' · cash shortfall' : ''}`}
                   rows={[
                     { label: 'With the decision', value: formatEuroWhole(d.scenarioLabel), color: c.amber },
-                    { label: 'Without (baseline)', value: formatEuroWhole(d.baseLabel), color: c.navy },
+                    { label: 'Without (baseline)', value: formatEuroWhole(d.baseLabel), color: c.accent },
                   ]}
                 />
               ) : null
             }}
           />
-          <Line type="monotone" dataKey="base" stroke={c.navy} strokeWidth={2} strokeDasharray="6 4" dot={false} />
+          <Line isAnimationActive={false} type="monotone" dataKey="base" stroke={c.accent} strokeWidth={2} strokeDasharray="6 4" dot={false} />
           <Line
             type="monotone"
             dataKey="scenario"
@@ -134,66 +137,10 @@ export function CashChart({ baseline, result }: { baseline: MonthResultDto[]; re
       <Legend
         items={[
           { label: 'Cash with the decision', color: c.amber },
-          { label: 'Cash without it', color: c.navy, dashed: true },
+          { label: 'Cash without it', color: c.accent, dashed: true },
         ]}
       />
     </div>
-  )
-}
-
-/** Total result over the horizon for the baseline and each case. */
-export function CaseRangeChart({ result }: { result: SimulationResultDto }) {
-  const data = [
-    { name: 'Baseline', value: toPlot(result.baselineSummary.totalResult), label: result.baselineSummary.totalResult, tone: 'base' as const },
-    ...(['pessimistic', 'expected', 'optimistic'] as const).map((k) => {
-      const r = result.cases.find((x) => x.case === k)!
-      return {
-        name: caseLabels[k],
-        value: toPlot(r.summary.totalResult),
-        label: r.summary.totalResult,
-        delta: r.difference.totalResult,
-        tone: isNegative(r.difference.totalResult) ? ('bad' as const) : ('good' as const),
-      }
-    }),
-  ]
-  const fill = { base: c.navy, good: c.good, bad: c.bad }
-  return (
-    <ResponsiveContainer width="100%" height={240}>
-      <BarChart data={data} margin={{ top: 24, right: 8, bottom: 0, left: 4 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke={c.grid} vertical={false} />
-        <XAxis dataKey="name" {...axisProps} />
-        <YAxis tickFormatter={euroTick} width={56} {...axisProps} />
-        <ReferenceLine y={data[0].value} stroke={c.amber} strokeDasharray="5 3" strokeWidth={1.5} />
-        <ReferenceLine y={0} stroke={c.ink} strokeOpacity={0.25} />
-        <Tooltip
-          cursor={{ fill: c.grid, opacity: 0.5 }}
-          content={(args: TooltipArgs<(typeof data)[number]>) => {
-            const d = datum(args)
-            return d ? (
-              <ChartTooltip
-                active={args.active}
-                title={d.name}
-                rows={[
-                  { label: `Result over ${result.horizonMonths} months`, value: formatEuroWhole(d.label) },
-                  ...('delta' in d && d.delta ? [{ label: 'vs baseline', value: formatEuroDelta(d.delta) }] : []),
-                ]}
-              />
-            ) : null
-          }}
-        />
-        <Bar dataKey="value" radius={[7, 7, 0, 0]} maxBarSize={72}>
-          {data.map((d) => (
-            <Cell key={d.name} fill={fill[d.tone]} />
-          ))}
-          <LabelList
-            dataKey="label"
-            position="top"
-            formatter={(v: unknown) => formatEuroWhole(String(v))}
-            style={{ fontSize: 11, fontFamily: 'DM Mono', fill: c.ink }}
-          />
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
   )
 }
 
@@ -206,7 +153,6 @@ const stepLabels: Record<string, string> = {
   scenario: 'With the decision',
 }
 
-/** From the baseline total, through each cause, to the scenario total. */
 export function WaterfallChart({ steps }: { steps: WaterfallStepDto[] }) {
   const data = steps.map((s) => ({
     name: stepLabels[s.key] ?? s.key,
@@ -223,6 +169,7 @@ export function WaterfallChart({ steps }: { steps: WaterfallStepDto[] }) {
         <YAxis tickFormatter={euroTick} width={56} {...axisProps} />
         <ReferenceLine y={0} stroke={c.ink} strokeOpacity={0.25} />
         <Tooltip
+          isAnimationActive={false}
           cursor={{ fill: c.grid, opacity: 0.5 }}
           content={(args: TooltipArgs<(typeof data)[number]>) => {
             const d = datum(args)
@@ -235,9 +182,9 @@ export function WaterfallChart({ steps }: { steps: WaterfallStepDto[] }) {
             ) : null
           }}
         />
-        <Bar dataKey="range" radius={[5, 5, 5, 5]} maxBarSize={64}>
+        <Bar isAnimationActive={false} dataKey="range" radius={[5, 5, 5, 5]} maxBarSize={64}>
           {data.map((d) => (
-            <Cell key={d.name} fill={d.total ? (d.negative ? c.bad : c.navy) : d.negative ? c.bad : c.good} />
+            <Cell key={d.name} fill={d.total ? (d.negative ? c.bad : c.accent) : d.negative ? c.bad : c.good} />
           ))}
           <LabelList
             dataKey="amount"
@@ -246,7 +193,7 @@ export function WaterfallChart({ steps }: { steps: WaterfallStepDto[] }) {
               const s = String(v)
               return data.find((d) => d.amount === s)?.total ? formatEuroWhole(s) : formatEuroDelta(s)
             }}
-            style={{ fontSize: 10, fontFamily: 'DM Mono', fill: c.ink }}
+            style={{ fontSize: 10, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', fill: c.ink }}
           />
         </Bar>
       </BarChart>
@@ -271,6 +218,7 @@ export function CapacityChart({ result }: { result: CaseResultDto }) {
           <XAxis dataKey="month" {...axisProps} />
           <YAxis width={44} {...axisProps} />
           <Tooltip
+            isAnimationActive={false}
             content={(args: TooltipArgs<(typeof data)[number]>) => {
               const d = datum(args)
               return d ? (
@@ -279,23 +227,52 @@ export function CapacityChart({ result }: { result: CaseResultDto }) {
                   title={`Month ${d.labels.month}`}
                   rows={[
                     { label: 'Visits wanted', value: formatCount(d.labels.demand), color: c.amber },
-                    { label: 'Visits possible', value: formatCount(d.labels.capacity), color: c.navy },
+                    { label: 'Visits possible', value: formatCount(d.labels.capacity), color: c.accent },
                     { label: 'Visits served', value: formatCount(d.labels.servicesDelivered), color: c.good },
                   ]}
                 />
               ) : null
             }}
           />
-          <Line type="stepAfter" dataKey="capacity" stroke={c.navy} strokeWidth={2} strokeDasharray="6 4" dot={false} />
-          <Line type="monotone" dataKey="demand" stroke={c.amber} strokeWidth={2} dot={false} />
-          <Line type="monotone" dataKey="served" stroke={c.good} strokeWidth={2.5} dot={false} />
+          <Line isAnimationActive={false} type="stepAfter" dataKey="capacity" stroke={c.accent} strokeWidth={2} strokeDasharray="6 4" dot={false} />
+          <Line isAnimationActive={false} type="monotone" dataKey="demand" stroke={c.amber} strokeWidth={2} dot={false} />
+          <Line isAnimationActive={false} type="monotone" dataKey="served" stroke={c.good} strokeWidth={2.5} dot={false} />
         </LineChart>
       </ResponsiveContainer>
       <Legend
         items={[
           { label: 'Visits wanted (demand)', color: c.amber },
-          { label: 'Visits possible (capacity)', color: c.navy, dashed: true },
+          { label: 'Visits possible (capacity)', color: c.accent, dashed: true },
           { label: 'Visits served', color: c.good },
+        ]}
+      />
+    </div>
+  )
+}
+
+/**
+ * The three cases as a plume, month by month: the running total compared with no change. The same chart the landing
+ * page uses, so a plan looks the way the product was introduced. Numbers are converted for geometry only; the end
+ * labels use the API's exact decimal strings.
+ */
+export function CasePlume({ result, height = 260 }: { result: SimulationResultDto; height?: number }) {
+  const caseRun = (k: 'pessimistic' | 'expected' | 'optimistic') => result.cases.find((x) => x.case === k)!
+  const line = (k: 'pessimistic' | 'expected' | 'optimistic') => [0, ...caseRun(k).cumulativeGapByMonth.map(toPlot)]
+  const end = (k: 'pessimistic' | 'expected' | 'optimistic') => formatEuroDelta(caseRun(k).cumulativeGapByMonth.at(-1) ?? '0')
+  return (
+    <div>
+      <PlumeChart
+        series={{ pessimistic: line('pessimistic'), expected: line('expected'), optimistic: line('optimistic') }}
+        endText={{ pessimistic: end('pessimistic'), expected: end('expected'), optimistic: end('optimistic') }}
+        endLabels
+        height={height}
+        zeroLabel="No change"
+      />
+      <Legend
+        items={[
+          { label: caseLabels.optimistic, color: 'var(--color-teal-strong)' },
+          { label: caseLabels.expected, color: 'var(--color-ink)' },
+          { label: caseLabels.pessimistic, color: 'var(--color-coral-strong)' },
         ]}
       />
     </div>

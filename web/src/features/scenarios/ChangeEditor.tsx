@@ -2,8 +2,10 @@ import { Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Field } from '../../components/ui/Field'
 import { InfoBox } from '../../components/ui/primitives'
+import { Tooltip } from '../../components/ui/Tooltip'
 import { changeMeta, type ChangeForm, type HireForm, type MarketingForm, type PriceForm } from './changeForm'
 import { EstimateRow } from './EstimateRow'
+import { typedNumberError } from '../../lib/numberInput'
 
 export function ChangeEditor({
   change,
@@ -23,25 +25,27 @@ export function ChangeEditor({
   const set = <T extends ChangeForm>(patch: Partial<T>) => onChange({ ...change, ...patch } as ChangeForm)
 
   return (
-    <section className="animate-rise rounded-2xl border border-line bg-surface p-5 shadow-card" aria-label={`Decision ${index + 1}: ${meta.title}`}>
+    <section className="animate-rise rounded-[var(--radius-card)] bg-surface p-6 shadow-card" aria-label={`Decision ${index + 1}: ${meta.title}`}>
       <header className="mb-4 flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-amber-50 text-amber">
+          <span className="flex size-10 items-center justify-center rounded-full bg-amber-50 text-amber">
             <Icon size={20} aria-hidden />
           </span>
           <div>
-            <h2 className="font-display text-lg font-semibold leading-tight">{meta.title}</h2>
+            <h2 className="font-display text-xl font-bold leading-tight">{meta.title}</h2>
             <p className="text-xs text-muted">{meta.affects}</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onRemove}
-          className="rounded-lg p-2 text-muted transition-colors hover:bg-bad-50 hover:text-bad"
-          aria-label={`Remove ${meta.title}`}
-        >
-          <Trash2 size={16} />
-        </button>
+        <Tooltip label="Remove this change">
+          <button
+            type="button"
+            onClick={onRemove}
+            className="rounded-full p-2 text-muted transition-[color,background-color,scale] duration-150 ease-out hover:bg-bad-50 hover:text-bad active:scale-[0.95]"
+            aria-label={`Remove this change: ${meta.title}`}
+          >
+            <Trash2 size={16} aria-hidden />
+          </button>
+        </Tooltip>
       </header>
 
       <div className="space-y-5">
@@ -65,6 +69,7 @@ function HireFields({ change, set }: { change: HireForm; set: (patch: Partial<Hi
           inputMode="decimal"
           value={change.hoursPerMonth}
           onChange={(e) => set({ hoursPerMonth: e.target.value })}
+          error={typedNumberError(change.hoursPerMonth)}
         />
         <Field
           label="Full monthly cost"
@@ -73,6 +78,7 @@ function HireFields({ change, set }: { change: HireForm; set: (patch: Partial<Hi
           inputMode="decimal"
           value={change.employerCostPerMonth}
           onChange={(e) => set({ employerCostPerMonth: e.target.value })}
+          error={typedNumberError(change.employerCostPerMonth)}
         />
       </div>
       <Select
@@ -110,11 +116,13 @@ function PriceFields({ change, set }: { change: PriceForm; set: (patch: Partial<
         inputMode="decimal"
         value={change.newPrice}
         onChange={(e) => set({ newPrice: e.target.value })}
+        error={typedNumberError(change.newPrice)}
       />
       <EstimateRow
         label="Change in visits"
         hint="How many more or fewer visits you expect, as a % of today's visits. Use a minus for fewer, e.g. −5. A later price change replaces this one."
         unit="%"
+        signed
         value={change.demandChangePercent}
         onChange={(demandChangePercent) => set({ demandChangePercent })}
       />
@@ -133,6 +141,7 @@ function MarketingFields({ change, set }: { change: MarketingForm; set: (patch: 
         inputMode="decimal"
         value={change.costPerMonth}
         onChange={(e) => set({ costPerMonth: e.target.value })}
+        error={typedNumberError(change.costPerMonth)}
       />
       <EstimateRow
         label="New customers per month"
@@ -171,13 +180,13 @@ function Select({
   onChange: (v: number) => void
 }) {
   return (
-    <label className="block space-y-1">
+    <label className="flex flex-col gap-1">
       <span className="block text-sm font-semibold text-ink">{label}</span>
-      {hint && <span className="block text-xs text-muted">{hint}</span>}
+      {hint && <span className="block text-xs leading-relaxed text-muted">{hint}</span>}
       <select
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
+        className="w-full rounded-[11px] border border-black/[0.12] bg-surface px-3.5 py-2.5 text-[15px] text-ink transition-[border-color,box-shadow] duration-150 focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>

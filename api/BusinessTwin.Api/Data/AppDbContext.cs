@@ -18,6 +18,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<Scenario> Scenarios => Set<Scenario>();
     public DbSet<ScenarioChange> Changes => Set<ScenarioChange>();
     public DbSet<ChangeEstimate> Estimates => Set<ChangeEstimate>();
+    public DbSet<UserSession> Sessions => Set<UserSession>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -31,6 +32,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         builder.Entity<IdentityUserRole<string>>().ToTable("user_roles");
         builder.Entity<IdentityUserToken<string>>().ToTable("user_tokens");
 
+        builder.Entity<UserSession>(e =>
+        {
+            e.ToTable("user_sessions");
+            e.HasIndex(x => x.Key).IsUnique();
+            e.HasIndex(x => x.UserId);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Key).HasMaxLength(64);
+            e.Property(x => x.Device).HasMaxLength(60);
+        });
+
         builder.Entity<Business>(e =>
         {
             e.ToTable("businesses");
@@ -38,6 +49,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasOne(b => b.Owner).WithMany().HasForeignKey(b => b.OwnerId).OnDelete(DeleteBehavior.Cascade);
             e.Property(b => b.Name).HasMaxLength(100);
             e.Property(b => b.BusinessType).HasMaxLength(30);
+            e.Property(b => b.Version).IsConcurrencyToken();
         });
 
         builder.Entity<Baseline>(e =>
@@ -55,6 +67,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(b => b.OtherFixedCostsPerMonth).HasColumnType(Money);
             e.Property(b => b.CashOnHand).HasColumnType(Money);
             e.Property(b => b.InputSources).HasJsonbConversion();
+            e.Property(b => b.Version).IsConcurrencyToken();
         });
 
         builder.Entity<Scenario>(e =>
@@ -63,6 +76,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasOne(s => s.Baseline).WithMany(b => b.Scenarios).OnDelete(DeleteBehavior.Cascade);
             e.Property(s => s.Name).HasMaxLength(100);
             e.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(s => s.Version).IsConcurrencyToken();
         });
 
         builder.Entity<ScenarioChange>(e =>
