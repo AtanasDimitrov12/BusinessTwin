@@ -11,15 +11,17 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Database: connection string comes from configuration (env var ConnectionStrings__Default or user-secrets), never the repo.
+// Database: connection string comes from configuration (ConnectionStrings__Default, or Neon's DATABASE_URL_UNPOOLED /
+// DATABASE_URL), never the repo. See DatabaseConnection.
+var connectionString = DatabaseConnection.Resolve(builder.Configuration);
 builder.Services.AddDbContext<AppDbContext>(options => options
-    .UseNpgsql(builder.Configuration.GetConnectionString("Default"))
+    .UseNpgsql(connectionString)
     .UseSnakeCaseNamingConvention());
 
 // Cookie encryption keys live in the database, so sign-ins survive restarts and redeploys (free hosts restart often).
 // Without a connection string (build-time OpenAPI generation, API tests) they stay in memory.
 var dataProtection = builder.Services.AddDataProtection().SetApplicationName("BusinessTwin");
-if (!string.IsNullOrEmpty(builder.Configuration.GetConnectionString("Default")))
+if (!string.IsNullOrEmpty(connectionString))
     dataProtection.PersistKeysToDbContext<AppDbContext>();
 
 // Behind a hosting proxy (Render) TLS ends at the proxy, which forwards the original scheme in X-Forwarded-Proto.

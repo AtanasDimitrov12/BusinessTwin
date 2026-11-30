@@ -35,21 +35,20 @@ Browser ──https──> Vercel (web app, /api/* rewrite) ──https──> R
 
 ### 1. Database on Neon
 
-1. Sign up at neon.com and create a project. Choose region **AWS Europe Central 1 (Frankfurt)** and the latest Postgres version.
-2. Open **Connect**, turn **off** "Connection pooling" (use the direct endpoint; at this scale pooling is not needed) and copy the details.
-3. Write the connection string in Npgsql format. Npgsql does not accept the `postgresql://` URL that Neon shows by default:
+The project exists: **BusinessTwin** (`square-math-79048413`), region `aws-eu-central-1`, Postgres 18, branch `production`. The repo is linked to it through `neon.ts` and a git-ignored `.neon` file.
 
-   ```
-   Host=<ep-xxx>.eu-central-1.aws.neon.tech;Database=neondb;Username=neondb_owner;Password=<password>;SSL Mode=Require
-   ```
+1. `npm i -g neon`, then `neon login` (browser sign-in).
+2. `neon deploy` applies `neon.ts` to the branch and pulls its variables into the git-ignored `.env`: `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direct), `NEON_BRANCH`, `NEON_BRANCH_ID`. To refresh only the variables, run `neon env pull`.
+3. The API reads Neon's URL as it is (`Infrastructure/DatabaseConnection.cs`). It prefers `DATABASE_URL_UNPOOLED`, because a direct connection suits EF Core migrations and one small instance, and it always requires TLS. `ConnectionStrings__Default` still wins when set, as with Docker Compose.
+4. To run the API locally against Neon: `set -a && . ./.env && set +a && cd api && dotnet run --project BusinessTwin.Api`. Migrations apply on start in Development. This is the shared `production` branch, so use fictional data only. For experiments, create a separate branch with `neon checkout dev --create` (it expires after 7 days, per `neon.ts`).
 
-   Keep it private. It goes only into Render's dashboard.
+Keep the URL private. Outside `.env` it goes only into Render's dashboard.
 
 ### 2. API on Render
 
 1. Push the repository to GitHub.
 2. In Render: **New → Blueprint**, pick the repository. Render reads `render.yaml`.
-3. When asked for `ConnectionStrings__Default`, paste the Neon connection string.
+3. When asked for `DATABASE_URL_UNPOOLED`, paste the value from your `.env` (the `postgresql://…` URL, unchanged).
 4. Deploy. The first build takes a few minutes. On start-up the API applies all migrations to Neon.
 5. Check `https://businesstwin-api.onrender.com/api/health` → `{"status":"ok","database":"up"}`.
    If Render gave the service another URL, change the destination in `web/vercel.json` to match.
@@ -69,7 +68,8 @@ A sleeping Render instance takes up to about a minute to start, so the first pag
 
 | Name | Where | Value |
 |---|---|---|
-| `ConnectionStrings__Default` | Render (secret) | Neon connection string, with `SSL Mode=Require` |
+| `DATABASE_URL_UNPOOLED` | Render (secret), local `.env` | Neon's direct `postgresql://` URL (from `neon env pull`) |
+| `DATABASE_URL` | local `.env` | Neon's pooled URL. Fallback only |
 | `ASPNETCORE_ENVIRONMENT` | Render (`render.yaml`) | `Production` |
 | `PORT` | Render (`render.yaml`) | `8080` |
 | `Database__MigrateOnStartup` | Render (`render.yaml`) | `true` |

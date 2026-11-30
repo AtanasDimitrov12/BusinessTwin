@@ -19,5 +19,5 @@ services:
         value: "8080"
       - key: Database__MigrateOnStartup
         value: "true"
-      - key: ConnectionStrings__Default
+      - key: DATABASE_URL_UNPOOLED  # Neon's direct URL, pasted as is (see DatabaseConnection.cs)
         sync: false                 # entered in the Render dashboard, never in the repo
