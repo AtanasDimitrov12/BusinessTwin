@@ -48,7 +48,7 @@ Keep the URL private. Outside `.env` it goes only into Render's dashboard.
 
 1. Push the repository to GitHub.
 2. In Render: **New → Blueprint**, pick the repository. Render reads `render.yaml`.
-3. When asked for `DATABASE_URL_UNPOOLED`, paste the value from your `.env` (the `postgresql://…` URL, unchanged).
+3. When asked for `DATABASE_URL_UNPOOLED`, paste the value from your `.env` **without the surrounding quotes**: it starts with `postgresql://`. The API also strips stray quotes and spaces, and a value that is still not a URL stops start-up with an error that names the setting, without showing the value.
 4. Deploy. The first build takes a few minutes. On start-up the API applies all migrations to Neon.
 5. Check `https://businesstwin-api.onrender.com/api/health` → `{"status":"ok","database":"up"}`.
    If Render gave the service another URL, change the destination in `web/vercel.json` to match.

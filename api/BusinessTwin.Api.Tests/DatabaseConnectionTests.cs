@@ -48,6 +48,22 @@ public class DatabaseConnectionTests
         Assert.Equal("ep-x.neon.tech", new NpgsqlConnectionStringBuilder(resolved).Host);
     }
 
+    [Theory]
+    [InlineData("\"postgresql://u:p@ep-x.neon.tech/db?sslmode=require\"")]
+    [InlineData("  'postgresql://u:p@ep-x.neon.tech/db'  ")]
+    public void Quotes_and_spaces_copied_from_an_env_file_are_ignored(string pasted) =>
+        Assert.Equal("ep-x.neon.tech", new NpgsqlConnectionStringBuilder(DatabaseConnection.FromUrl(pasted)).Host);
+
+    [Theory]
+    [InlineData("DATABASE_URL_UNPOOLED=postgresql://u:secret-pw@ep-x.neon.tech/db")]
+    [InlineData("Host=ep-x.neon.tech;Password=secret-pw")]
+    public void A_value_that_is_not_a_url_fails_clearly_without_showing_it(string pasted)
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => DatabaseConnection.FromUrl(pasted, "DATABASE_URL_UNPOOLED"));
+        Assert.Contains("DATABASE_URL_UNPOOLED", error.Message);
+        Assert.DoesNotContain("secret-pw", error.Message);
+    }
+
     [Fact]
     public void Without_any_setting_there_is_no_connection_string() =>
         Assert.Null(DatabaseConnection.Resolve(Config([])));
