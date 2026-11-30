@@ -21,9 +21,11 @@ export function Field({ label, hint, prefix, suffix, error, aside, trailing, cla
   const radius = prefix && suffix ? '' : prefix ? 'rounded-r-[11px]' : suffix ? 'rounded-l-[11px]' : 'rounded-[11px]'
 
   return (
-    <div className={`space-y-1 ${className}`}>
+    // A flex column with the input pushed to the bottom: side by side in a grid, fields share one input line even
+    // when one hint wraps to more lines than the other.
+    <div className={`flex flex-col gap-1 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-        <label htmlFor={id} className="block text-sm font-medium text-ink">
+        <label htmlFor={id} className="block text-sm font-semibold text-ink">
           {label}
         </label>
         {aside}
@@ -33,7 +35,7 @@ export function Field({ label, hint, prefix, suffix, error, aside, trailing, cla
           {hint}
         </p>
       )}
-      <div className="flex">
+      <div className="mt-auto flex">
         {prefix && <Affix side="left">{prefix}</Affix>}
         <div className="relative flex min-w-0 flex-1">
         <input

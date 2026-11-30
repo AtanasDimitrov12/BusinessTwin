@@ -130,8 +130,8 @@ function ScenarioBuilder({
           <div className="space-y-4 lg:col-span-5">
             <Card className="space-y-4 p-5">
               <Field label="Plan name" value={form.name} maxLength={100} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-              <div className="space-y-1">
-                <span className="block text-sm font-semibold">Look ahead</span>
+              <div className="flex flex-col gap-1">
+                <span className="block text-sm font-semibold text-ink">Look ahead</span>
                 <Segmented
                   fullWidth
                   label="Time horizon"
@@ -212,7 +212,7 @@ function DecisionPicker({ onPick }: { onPick: (type: ChangeType) => void }) {
               </span>
               <span className="font-display text-xl font-bold">{m.title}</span>
               <span className="mt-1 text-sm leading-relaxed text-muted">{m.description}</span>
-              <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-accent">
+              <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-semibold text-accent">
                 Start
               </span>
             </button>

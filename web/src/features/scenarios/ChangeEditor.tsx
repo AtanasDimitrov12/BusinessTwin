@@ -180,9 +180,9 @@ function Select({
   onChange: (v: number) => void
 }) {
   return (
-    <label className="block space-y-1">
+    <label className="flex flex-col gap-1">
       <span className="block text-sm font-semibold text-ink">{label}</span>
-      {hint && <span className="block text-xs text-muted">{hint}</span>}
+      {hint && <span className="block text-xs leading-relaxed text-muted">{hint}</span>}
       <select
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}

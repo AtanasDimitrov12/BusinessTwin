@@ -29,9 +29,10 @@ export function EstimateRow({
   const errors = cases.map((c) => typedNumberError(value[c.key], { allowNegative: signed }))
   const firstError = errors.find(Boolean)
   return (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-semibold text-ink">{label}</legend>
-      {hint && <p className="text-xs leading-relaxed text-muted">{hint}</p>}
+    // Same rhythm as Field and Select: label, 4px, hint, 4px, inputs.
+    <fieldset className="min-w-0">
+      <legend className="mb-1 text-sm font-semibold text-ink">{label}</legend>
+      {hint && <p className="mb-1 text-xs leading-relaxed text-muted">{hint}</p>}
       <div className="grid grid-cols-3 gap-2">
         {cases.map((c, i) => (
           <div
@@ -39,10 +40,11 @@ export function EstimateRow({
             className={`overflow-hidden rounded-[14px] border bg-surface ${errors[i] ? 'border-bad' : 'border-black/[0.12]'} transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15`}
           >
             <div className={`h-1 ${c.bar}`} aria-hidden />
-            <label htmlFor={`${id}-${c.key}`} className="block px-2.5 pt-1.5 text-xs font-semibold text-muted">
+            {/* px-3.5 matches the text inset of Field and Select, so values line up with the inputs above. */}
+            <label htmlFor={`${id}-${c.key}`} className="block px-3.5 pt-1.5 text-xs font-semibold text-muted">
               {c.label}
             </label>
-            <div className="flex items-baseline px-2.5 pb-1.5">
+            <div className="flex items-baseline px-3.5 pb-1.5">
               <input
                 id={`${id}-${c.key}`}
                 inputMode={signed ? 'text' : 'decimal'}
@@ -58,7 +60,7 @@ export function EstimateRow({
         ))}
       </div>
       {firstError && (
-        <p id={`${id}-error`} className="text-xs font-medium text-bad">
+        <p id={`${id}-error`} className="mt-1 text-xs font-medium text-bad">
           {firstError}
         </p>
       )}
