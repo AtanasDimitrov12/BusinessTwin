@@ -15,16 +15,22 @@ public static class DatabaseConnection
         var configured = config.GetConnectionString("Default");
         if (!string.IsNullOrWhiteSpace(configured)) return configured;
 
-        var url = config["DATABASE_URL_UNPOOLED"] ?? config["DATABASE_URL"];
-        return string.IsNullOrWhiteSpace(url) ? null : FromUrl(url);
+        var name = !string.IsNullOrWhiteSpace(config["DATABASE_URL_UNPOOLED"]) ? "DATABASE_URL_UNPOOLED" : "DATABASE_URL";
+        var url = config[name];
+        return string.IsNullOrWhiteSpace(url) ? null : FromUrl(url, name);
     }
 
     /// <summary>Converts <c>postgresql://user:password@host[:port]/database?sslmode=require…</c> to Npgsql format.</summary>
-    public static string FromUrl(string url)
+    public static string FromUrl(string url, string settingName = "DATABASE_URL")
     {
-        var uri = new Uri(url);
-        if (uri.Scheme is not ("postgres" or "postgresql"))
-            throw new InvalidOperationException("The database URL must start with postgres:// or postgresql://.");
+        // .env files quote values (DATABASE_URL="postgresql://…"), and the quotes easily get copied into a dashboard.
+        url = url.Trim().Trim('"', '\'').Trim();
+
+        // The message names the setting but never shows the value: it contains the database password.
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("postgres" or "postgresql"))
+            throw new InvalidOperationException(
+                $"{settingName} is not a valid database URL. Paste only the value, starting with postgresql:// " +
+                "(no quotes, no variable name).");
 
         var credentials = uri.UserInfo.Split(':', 2);
         var builder = new NpgsqlConnectionStringBuilder
