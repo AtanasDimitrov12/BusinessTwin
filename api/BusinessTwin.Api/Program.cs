@@ -6,17 +6,32 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Kestrel: no Server header, and a small body limit (the same limit is enforced in RequestGuards for any host).
+builder.WebHost.ConfigureKestrel(kestrel =>
+{
+    kestrel.AddServerHeader = false;
+    kestrel.Limits.MaxRequestBodySize = RequestGuards.MaxRequestBytes;
+});
+
+// Measuring: request timing, slow-query warnings, metrics; OTLP export when OTEL_EXPORTER_OTLP_ENDPOINT is set.
+builder.Services.AddAppObservability(builder.Configuration, builder.Logging);
+
 // Database: connection string comes from configuration (ConnectionStrings__Default, or Neon's DATABASE_URL_UNPOOLED /
 // DATABASE_URL), never the repo. See DatabaseConnection.
 var connectionString = DatabaseConnection.Resolve(builder.Configuration);
-builder.Services.AddDbContext<AppDbContext>(options => options
-    .UseNpgsql(connectionString)
-    .UseSnakeCaseNamingConvention());
+builder.Services.AddDbContext<AppDbContext>((services, options) => options
+    .UseNpgsql(connectionString, npgsql => npgsql
+        // A serverless database can drop a connection while it scales or wakes up: retry transient failures.
+        .EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(3), errorCodesToAdd: null)
+        .CommandTimeout(15))
+    .UseSnakeCaseNamingConvention()
+    .AddInterceptors(services.GetRequiredService<SlowQueryInterceptor>()));
 
 // Cookie encryption keys live in the database, so sign-ins survive restarts and redeploys (free hosts restart often).
 // Without a connection string (build-time OpenAPI generation, API tests) they stay in memory.
@@ -40,12 +55,19 @@ builder.Services.AddIdentityApiEndpoints<AppUser>(options =>
     {
         options.User.RequireUniqueEmail = true;
         options.Password.RequiredLength = 10;
+        // Account lockout: the main defence against password guessing, per account and whatever the IP.
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     })
     .AddEntityFrameworkStores<AppDbContext>()
     .AddUserManager<AppUserManager>(); // a new password ends the account's other sessions
 builder.Services.ConfigureApplicationCookie(options =>
 {
-    options.Cookie.Name = "bt_session";
+    // Outside development the __Host- prefix makes the browser refuse the cookie unless it is Secure, has Path=/ and
+    // no Domain, so a sibling site can never set or overwrite it.
+    options.Cookie.Name = builder.Environment.IsDevelopment() ? "bt_session" : "__Host-bt_session";
+    options.Cookie.Path = "/";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Strict;
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
@@ -68,6 +90,10 @@ builder.Services.AddScoped<OwnerScope>();
 void ConfigureJson(JsonSerializerOptions json)
 {
     json.NumberHandling = JsonNumberHandling.Strict;
+    // A missing field is an error, not a silent 0 (e.g. a baseline without wages), and null is refused where the
+    // contract says the value is required.
+    json.RespectRequiredConstructorParameters = true;
+    json.RespectNullableAnnotations = true;
     json.Converters.Add(new DecimalStringConverter());
     json.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
 }
@@ -76,6 +102,7 @@ builder.Services.ConfigureHttpJsonOptions(o => ConfigureJson(o.SerializerOptions
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<InvalidScenarioHandler>();
 builder.Services.AddExceptionHandler<EditConflict.Handler>();
+builder.Services.AddAppRateLimiting(builder.Configuration);
 
 // OpenAPI: the web app generates its TypeScript types from this document (also written at build time to api/openapi/).
 builder.Services.AddOpenApi(options => options.AddSchemaTransformer<DecimalAsStringSchemaTransformer>());
@@ -94,7 +121,9 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 }
 
 app.UseForwardedHeaders();
+app.UseRequestTiming();
 app.UseExceptionHandler();
+app.UseRequestGuards();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -107,10 +136,20 @@ else
 
 app.UseCors();
 app.UseAuthentication();
+// After authentication, so the global limit can count per signed-in owner.
+app.UseRateLimiter();
 app.UseAuthorization();
 
 var auth = app.MapGroup("/api/auth").WithTags("Auth");
-auth.MapIdentityApi<AppUser>();
+auth.MapIdentityApi<AppUser>()
+    .HideDisabledIdentityEndpoints()
+    .Add(endpoint =>
+    {
+        // Strict rate limit on the endpoints a password guesser would call (manage/info is read on every page load).
+        var pattern = (endpoint as RouteEndpointBuilder)?.RoutePattern.RawText ?? "";
+        if (pattern.EndsWith("login", StringComparison.OrdinalIgnoreCase) || pattern.EndsWith("register", StringComparison.OrdinalIgnoreCase))
+            endpoint.Metadata.Add(new Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute(RateLimits.AuthPolicy));
+    });
 auth.MapPost("/logout", async (SignInManager<AppUser> signIn) =>
 {
     await signIn.SignOutAsync();
@@ -118,10 +157,19 @@ auth.MapPost("/logout", async (SignInManager<AppUser> signIn) =>
 }).RequireAuthorization();
 
 // Deletes the account; the business, baseline and all scenarios go with it (cascade on businesses.owner_id).
-auth.MapDelete("/account", async (OwnerScope owner, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
+// Asks for the password again, so a session left open on a shared computer cannot wipe the owner's data.
+auth.MapDelete("/account", async ([FromBody] DeleteAccountRequest request, OwnerScope owner, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
 {
     var user = await users.FindByIdAsync(owner.UserId);
     if (user is null) return Results.NotFound();
+
+    if (await users.IsLockedOutAsync(user))
+        return Results.Problem("Too many wrong attempts. Try again in a few minutes.", statusCode: StatusCodes.Status429TooManyRequests);
+    if (string.IsNullOrEmpty(request.Password) || !await users.CheckPasswordAsync(user, request.Password))
+    {
+        await users.AccessFailedAsync(user);
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["password"] = ["This is not your current password."] });
+    }
 
     var result = await users.DeleteAsync(user);
     if (!result.Succeeded)
@@ -129,24 +177,37 @@ auth.MapDelete("/account", async (OwnerScope owner, UserManager<AppUser> users, 
 
     await signIn.SignOutAsync();
     return Results.NoContent();
-}).RequireAuthorization();
+})
+    .RequireAuthorization()
+    .RequireRateLimiting(RateLimits.AuthPolicy)
+    .Produces(StatusCodes.Status204NoContent)
+    .ProducesValidationProblem();
 
+// Readiness: includes a database round trip and how long it took (for the uptime monitor).
 app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
-    await db.Database.CanConnectAsync(ct)
-        ? Results.Ok(new HealthDto("ok", "up"))
-        : Results.Json(new HealthDto("degraded", "down"), statusCode: StatusCodes.Status503ServiceUnavailable))
+{
+    var started = System.Diagnostics.Stopwatch.GetTimestamp();
+    var up = await db.Database.CanConnectAsync(ct);
+    var ms = (int)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+    return up
+        ? Results.Ok(new HealthDto("ok", "up", ms))
+        : Results.Json(new HealthDto("degraded", "down", ms), statusCode: StatusCodes.Status503ServiceUnavailable);
+})
     .WithTags("Health");
 
 // Liveness only: does not touch the database. For the host's health checks and uptime pings, so they do not keep a
 // serverless database (Neon) awake and use up its free compute hours.
-app.MapGet("/api/health/live", () => Results.Ok(new HealthDto("ok", "not checked")))
+app.MapGet("/api/health/live", () => Results.Ok(new HealthDto("ok", "not checked", null)))
     .WithTags("Health");
 
 app.MapControllers();
 
 app.Run();
 
-record HealthDto(string Status, string Database);
+record HealthDto(string Status, string Database, int? DatabaseMs);
+
+/// <summary>Deleting the account asks for the password again.</summary>
+record DeleteAccountRequest(string Password);
 
 /// <summary>Entry point; public so the API tests can host the app in memory.</summary>
 public partial class Program;

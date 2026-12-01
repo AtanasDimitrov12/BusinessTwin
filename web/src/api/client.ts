@@ -41,6 +41,20 @@ export function isEditConflict(error: unknown): error is ApiError {
   return error instanceof ApiError && error.code === 'edit-conflict'
 }
 
+/**
+ * Whether a failed read is worth retrying. A network error, a 5xx or a 429 can be transient: the free API host wakes
+ * up from sleep, or the serverless database scales up. A 4xx is the request's own problem and will not change.
+ * Saves are never retried automatically (see main.tsx): repeating one could apply it twice.
+ */
+export function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 3) return false
+  if (error instanceof ApiError) return error.status >= 500 || error.status === 429
+  return error instanceof TypeError // fetch() rejects with TypeError when the network or server is unreachable
+}
+
+/** Waits longer before each retry: 1 s, 2 s, 4 s (capped at 8 s), long enough for a sleeping API host to start. */
+export const retryDelay = (attempt: number) => Math.min(1000 * 2 ** attempt, 8000)
+
 /** Unwraps an openapi-fetch result: returns data, null on 404, and throws ApiError otherwise. */
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T | null {
   if (result.response.status === 404) return null

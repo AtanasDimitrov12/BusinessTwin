@@ -107,7 +107,7 @@ public class SessionTests(ApiFactory api) : IClassFixture<ApiFactory>
         var laptop = await api.SignedInClientAsync(email);
         var phone = await api.AnotherDeviceAsync(email);
 
-        Assert.True((await laptop.DeleteAsync("/api/auth/account")).IsSuccessStatusCode);
+        Assert.True((await ApiFactory.DeleteAccountAsync(laptop)).IsSuccessStatusCode);
 
         Assert.Equal(HttpStatusCode.Unauthorized, await Probe(phone));
     }
