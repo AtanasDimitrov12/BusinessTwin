@@ -9,6 +9,9 @@ const API = __ENV.API_URL || 'http://127.0.0.1:5288'
 const json = { headers: { 'Content-Type': 'application/json' } }
 
 export const options = {
+  // k6 empties each virtual user's cookie jar at the start of every iteration by default. Each virtual owner signs
+  // up once and stays signed in, like a real owner, so the session cookie must survive between iterations.
+  noCookiesReset: true,
   scenarios: {
     owners: {
       executor: 'ramping-vus',
@@ -59,12 +62,23 @@ function signUpOnce() {
   planId = plan.json('id')
 }
 
+// Logs the first unexpected status per virtual owner, so a failing run says why (e.g. 401 = lost session).
+let reported = false
+function expectOk(r, what) {
+  const ok = r.status === 200
+  if (!ok && !reported) {
+    reported = true
+    console.error(`VU ${__VU}: ${what} answered ${r.status}: ${String(r.body).slice(0, 200)}`)
+  }
+  return ok
+}
+
 export default function () {
   signUpOnce()
 
   group('dashboard', () => {
     const r = http.get(`${API}/api/baseline/summary`, { tags: { endpoint: 'summary' } })
-    check(r, { 'summary 200': (x) => x.status === 200, 'money is a string': (x) => typeof x.json('revenue') === 'string' })
+    check(r, { 'summary 200': (x) => expectOk(x, 'summary'), 'money is a string': (x) => typeof x.json('revenue') === 'string' })
   })
 
   group('typing in the decision builder', () => {
@@ -72,15 +86,15 @@ export default function () {
     for (let i = 0; i < 3; i++) {
       const body = JSON.stringify({ horizonMonths: 36, changes: [hire(1 + i), marketing(2)] })
       const r = http.post(`${API}/api/scenarios/simulate`, body, { ...json, tags: { endpoint: 'simulate' } })
-      check(r, { 'simulate 200': (x) => x.status === 200, 'three cases': (x) => x.json('cases.#') === 3 })
+      check(r, { 'simulate 200': (x) => expectOk(x, 'simulate'), 'three cases': (x) => x.json('cases.#') === 3 })
       sleep(0.5)
     }
   })
 
   group('outcome and comparison', () => {
-    check(http.get(`${API}/api/scenarios`, { tags: { endpoint: 'plans' } }), { 'plans 200': (x) => x.status === 200 })
+    check(http.get(`${API}/api/scenarios`, { tags: { endpoint: 'plans' } }), { 'plans 200': (x) => expectOk(x, 'plans') })
     const r = http.get(`${API}/api/scenarios/${planId}/results`, { tags: { endpoint: 'results' } })
-    check(r, { 'results 200': (x) => x.status === 200, '24 months': (x) => x.json('horizonMonths') === 24 })
+    check(r, { 'results 200': (x) => expectOk(x, 'results'), '24 months': (x) => x.json('horizonMonths') === 24 })
   })
 
   sleep(1)
