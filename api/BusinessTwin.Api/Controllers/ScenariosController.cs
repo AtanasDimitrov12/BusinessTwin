@@ -103,7 +103,7 @@ public class ScenariosController(AppDbContext db, OwnerScope owner) : Controller
 
         var changes = scenario.Changes.Select(EngineMapping.ToDto).Select(EngineMapping.ToEngine).ToList();
         var input = new ScenarioInput(EngineMapping.ToEngine(scenario.Baseline!), changes, scenario.HorizonMonths);
-        var result = ScenarioEngine.Simulate(months is { } m ? input.FirstMonths(m) : input);
+        var result = Observability.TimeSimulation(() => ScenarioEngine.Simulate(months is { } m ? input.FirstMonths(m) : input));
         return ResultMapping.ToDto(result);
     }
 
@@ -117,7 +117,7 @@ public class ScenariosController(AppDbContext db, OwnerScope owner) : Controller
         if (baseline is null) return NoBaseline();
 
         var changes = request.Changes.Select(EngineMapping.ToEngine).ToList();
-        var result = ScenarioEngine.Simulate(new ScenarioInput(EngineMapping.ToEngine(baseline), changes, request.HorizonMonths));
+        var result = Observability.TimeSimulation(() => ScenarioEngine.Simulate(new ScenarioInput(EngineMapping.ToEngine(baseline), changes, request.HorizonMonths)));
         return ResultMapping.ToDto(result);
     }
 

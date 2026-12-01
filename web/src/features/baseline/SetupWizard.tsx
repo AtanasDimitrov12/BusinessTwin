@@ -226,12 +226,14 @@ export function SetupWizard({ business, baseline }: { business: BusinessDto | nu
             <Button variant="ghost" onClick={() => (step > 0 ? setStep(step - 1) : navigate(baseline ? '/app' : '/'))}>
               <ArrowLeft size={16} /> {step > 0 ? 'Back' : baseline ? 'Cancel' : 'Home'}
             </Button>
+            {/* Different keys: otherwise React reuses the same <button> and turns "Continue" into a submit button while
+                its click is still being handled, so the browser submits the wizard and skips the review step. */}
             {current.key === 'review' ? (
-              <Button type="submit" disabled={isSubmitting}>
+              <Button key="save" type="submit" disabled={isSubmitting}>
                 Save and see my salon <ArrowRight size={16} />
               </Button>
             ) : (
-              <Button onClick={() => next().catch(() => {})}>
+              <Button key="continue" onClick={() => next().catch(() => {})}>
                 Continue <ArrowRight size={16} />
               </Button>
             )}

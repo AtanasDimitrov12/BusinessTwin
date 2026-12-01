@@ -17,7 +17,7 @@
   --color-surface: #ffffff;
   --color-ink: #000000;
   --color-muted: #555a62;
-  --color-faint: #8a8f98;
+  --color-faint: #6b7079; /* 5.0:1 on white, 4.6:1 on canvas (WCAG AA) */
   --color-line: #dfe2e6;
   --color-line-soft: #eceef1;
 
@@ -49,7 +49,7 @@
   --color-good-50: #e2f6f1;
   --color-good-200: #a3e2d3;
 
-  --color-bad: #c9381f; /* coral, darkened for text contrast */
+  --color-bad: #b5321b; /* coral, darkened for text contrast: 4.97:1 on peach, 6.1:1 on white (WCAG AA) */
   --color-bad-50: #fff0eb;
   --color-bad-200: #ffc7b6;
 

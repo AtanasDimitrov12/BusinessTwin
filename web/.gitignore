@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Chrome profiles that Lighthouse creates when TEMP points to a Windows path (WSL)
+C:*

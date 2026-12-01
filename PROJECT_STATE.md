@@ -311,15 +311,19 @@ Guards: `RequireAuth` sends signed-out users to `/login`. `RequireBaseline` send
 
 ## 8. Tests
 
-| Project | Type | Count | Covers |
-|---|---|---|---|
-| `api/BusinessTwin.Engine.Tests` (`ReferenceCaseTests.cs`) | Unit tests against hand-worked reference cases | 14 `[Fact]`/`[Theory]` attributes | Baseline summary, cash accumulation, hire adding only new customers to demand, hire drivers and break-even, per-case estimates, cash shortfall flags, marketing demand beyond capacity being unserved, price change start month, stacked price changes, drivers adding up to the total in every case, ramp-up, `FirstMonths` equalling the opening months of the full run |
-| `api/BusinessTwin.Api.Tests` | HTTP integration tests (`WebApplicationFactory`, in-memory SQLite) | 23 (7 edit conflict, 8 password, 8 session) | Version conflicts on business, baseline and plan; replacing a plan's changes; "keep my version"; double create; simultaneous saves; password change, reset and built-in change ending sessions; wrong or weak or same password; sessions listed per owner, cross-owner sign-out blocked, account deletion ending sessions |
-| `web/` | — | 0 | **No frontend tests** (no test runner in `package.json`) |
+Updated 1 Dec 2026. Full detail, including what each test type proves and the bugs they found, is in [docs/testing.md](docs/testing.md).
 
-**Run:** `cd api && dotnet test` (no database server needed). CI runs the same on every push and pull request, plus web lint and build.
+| Type | Where | Count |
+|---|---|---|
+| Engine: reference cases, rule edge cases, property-based (2,000 random cases per property), performance budgets | `api/BusinessTwin.Engine.Tests` | 48 |
+| Engine: mutation testing (Stryker.NET) | `Engine.Tests/stryker-config.json` | score 97.8%, CI fails below 90% |
+| API integration over HTTP: auth required on every endpoint, owner isolation, validation, hardening (headers, cookies, CSRF, lockout), rate limits, sessions, passwords, edit conflicts, results, performance | `api/BusinessTwin.Api.Tests` | 106 (run on SQLite and on PostgreSQL with real migrations) |
+| Frontend unit (Vitest) | `web/src/**/*.test.ts` | 101, 99% line coverage of logic modules |
+| End-to-end + accessibility + CSP (Playwright, axe) | `web/e2e` | 17 (desktop and phone) |
+| Load (k6) and page speed (Lighthouse CI) | `perf/load-test.js`, `web/lighthouserc.cjs` | thresholds enforced in CI |
+| Security: CodeQL, gitleaks, OWASP ZAP baseline, dependency audits | `.github/workflows` | CI |
 
-**Not covered:** PostgreSQL-specific behaviour (`numeric`, `jsonb`) is not tested, as `ApiFactory.cs` notes. No API tests target the business, baseline or scenario CRUD paths or `/results` and `/simulate` directly, beyond what the conflict tests exercise. The ownership guard is tested only for sessions, not for plans or baselines **(assumed from the test names)**. There are no UI or end-to-end tests.
+**Run:** see the commands in [docs/testing.md](docs/testing.md). CI (`.github/workflows/ci.yml`) runs every type on each push.
 
 ---
 
@@ -363,18 +367,18 @@ Other commands: `npm run gen:api` (regenerate TS types after an API build), `npm
 
 There are no `TODO`, `FIXME` or `HACK` comments in the source. The items below come from reading the code and `docs/architecture.md` ("Open design questions").
 
-1. **Not deployed yet.** Hosting config is ready (Vercel + Render + Neon, see `docs/deployment.md`) but the services have not been created. Free-tier limits apply: Render cold starts after about 15 minutes idle, no backups.
-2. **Password reset flow is incomplete.** `/forgotPassword` and `/resetPassword` are exposed, but there is no UI and no `IEmailSender`, so codes are not sent **(assumed: the default no-op sender)**. The same applies to email confirmation.
-3. **Unused Identity endpoints are public.** Bearer-token login and `/refresh`, `/manage/2fa` and `/confirmEmail` are mapped by `MapIdentityApi` but the app does not use them. This is extra attack surface to review or remove.
+1. **Free-tier hosting** (Vercel + Render + Neon, see `docs/deployment.md`): Render cold starts after about 15 minutes idle, no backups. The production monitor (`monitor.yml`) needs the `PRODUCTION_URL` variable to run. The least-privilege database role (`api/db/least-privilege.sql`) is ready but not switched on.
+2. **No password reset by email.** There is no email sender, so forgot/reset password is not offered. Since 1 Dec 2026 those Identity endpoints are switched off (404), as are bearer refresh, email confirmation, 2FA setup and the built-in password/email change (see `docs/security.md`).
+3. *(Resolved 1 Dec 2026: unused Identity endpoints are disabled and hidden from the API contract.)*
 4. **Draft plans are unused.** `ScenarioStatus.Draft` exists and the API accepts it, but the UI always saves `saved`.
 5. **Business deletion has no UI.** `DELETE /api/business` exists but only account deletion appears in the sidebar.
-6. **Account deletion uses `window.confirm`.** The rest of the app uses Base UI dialogs.
+6. *(Resolved 1 Dec 2026: account deletion is a dialog that asks for the password again.)* Deleting a single plan still uses `window.confirm`.
 7. **`business_type` is fixed to `"salon"`**, with no API field or UI to set it.
 8. **Adviser role is not built**: no sharing table and no role checks.
-9. **Test gaps**: no frontend tests, no PostgreSQL integration tests, no API tests for ownership isolation on plans and baselines or for the results/simulate endpoints.
+9. *(Resolved 1 Dec 2026: see section 8.)* Not run locally: the k6 load test, the ZAP scan, CodeQL and gitleaks run in CI only.
 10. **Landing demo data is hard-coded** (`demoGrid.ts`, pasted engine output). It drifts silently if the engine or the story salon changes, and nothing regenerates or checks it **(assumed: no script found)**.
 11. **Model limits** (from docs): payment timing, holiday allowance and one-off recruitment costs are not modelled. How to combine the three cases is open, since all-pessimistic may exaggerate the downside. Sensitivity charts are "later".
-12. **Stray root `package-lock.json`** with no `package.json` at the repo root (empty lockfile).
+12. The root `package.json` only holds Neon's config packages (`neon.ts`); the apps keep their own packages in `web/`.
 13. **Dockerfile copies `BusinessTwin.Engine.Tests.csproj`** but not `BusinessTwin.Api.Tests.csproj`. This is harmless, because only the API project is restored, but the two are inconsistent.
 14. **Session cleanup** happens inside `SessionStore` when sessions are touched. There is no background job, so expired rows of inactive users can linger until the next store call **(assumed from `SessionStore.cs` lines ~40–45)**.
 15. **Hire-first question is still open**: the docs leave it to usability testing whether to narrow scope to hiring first.

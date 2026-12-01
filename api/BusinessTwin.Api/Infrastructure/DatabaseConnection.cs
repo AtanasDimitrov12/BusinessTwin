@@ -10,14 +10,29 @@ namespace BusinessTwin.Api.Infrastructure;
 /// </summary>
 public static class DatabaseConnection
 {
+    /// <summary>
+    /// At most this many open connections per API instance. More concurrent requests wait (up to the connect timeout)
+    /// for a free one instead of failing. Npgsql's default of 100 is above what a small PostgreSQL allows (100 on a
+    /// default server, fewer on Neon's free compute), and each request can hold two connections at once (session
+    /// lookup + request): a burst then got 500 "too many clients" (found by PerformanceTests on CI).
+    /// </summary>
+    public const int MaxPoolSize = 20;
+
     public static string? Resolve(IConfiguration config)
     {
         var configured = config.GetConnectionString("Default");
-        if (!string.IsNullOrWhiteSpace(configured)) return configured;
+        if (!string.IsNullOrWhiteSpace(configured)) return WithPoolLimit(configured);
 
         var name = !string.IsNullOrWhiteSpace(config["DATABASE_URL_UNPOOLED"]) ? "DATABASE_URL_UNPOOLED" : "DATABASE_URL";
         var url = config[name];
-        return string.IsNullOrWhiteSpace(url) ? null : FromUrl(url, name);
+        return string.IsNullOrWhiteSpace(url) ? null : WithPoolLimit(FromUrl(url, name));
+    }
+
+    /// <summary>Applies <see cref="MaxPoolSize"/> unless the connection string sets its own pool size.</summary>
+    public static string WithPoolLimit(string connectionString)
+    {
+        if (connectionString.Contains("pool size", StringComparison.OrdinalIgnoreCase)) return connectionString;
+        return new NpgsqlConnectionStringBuilder(connectionString) { MaxPoolSize = MaxPoolSize, Timeout = 15 }.ConnectionString;
     }
 
     /// <summary>Converts <c>postgresql://user:password@host[:port]/database?sslmode=require…</c> to Npgsql format.</summary>

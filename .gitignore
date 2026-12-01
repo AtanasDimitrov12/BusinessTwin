@@ -17,3 +17,15 @@ dist/
 .idea/
 .DS_Store
 .neon
+
+# Test output (generated on every run; CI uploads these as artifacts instead)
+TestResults/
+test-results/
+web/test-results/
+web/playwright-report/
+web/blob-report/
+web/coverage/
+web/.lighthouseci/
+web/lighthouse-report/
+api/**/StrykerOutput/
+stryker-report/

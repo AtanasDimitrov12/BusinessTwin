@@ -368,11 +368,11 @@ function Story() {
               ref={register(i)}
               data-step={i}
               className={`flex min-h-[85vh] flex-col justify-end pb-[8vh] pt-10 transition-opacity duration-300 lg:justify-center lg:pb-10 ${
-                i === active ? 'opacity-100' : 'opacity-30'
+                i === active ? 'opacity-100' : 'opacity-70'
               }`}
             >
               <h3 className="text-[1.65rem] font-bold leading-tight md:text-[1.9rem]">{b.title}</h3>
-              <p className="mt-4 max-w-md text-lg leading-relaxed text-ink/75">{b.body}</p>
+              <p className="mt-4 max-w-md text-lg leading-relaxed text-ink/90">{b.body}</p>
             </li>
           ))}
         </ol>

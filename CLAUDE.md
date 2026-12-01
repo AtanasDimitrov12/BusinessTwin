@@ -22,6 +22,7 @@ The motivating example (Design Challenge): a salon with 4 workers at ~100 custom
   - Web app (one design system since 15 Nov 2026: hair-colour swatch tints, black pill actions, Archivo, coral/teal case colours, a shared plume chart; landing page with a colour-band story and a live demo from pre-computed engine runs; see `docs/ux-design-research.md`; logo in `web/public/brand/`): public landing page, sign-in, 5-step setup wizard, baseline dashboard with business map, decision builder with live three-case preview, outcome page (charts, waterfall, cash warning, month table), plans comparison (pick plans to compare, case switch, common comparison period, sort, highlight conditions, sideways scroll), assumptions page. Design rationale: `docs/ux-design-research.md`.
   - Account deletion: `DELETE /api/auth/account` (cascades to all owner data) with a sidebar action in the web app.
   - Hosting prepared (30 Nov 2026): Vercel (web, proxies `/api`) + Render (API, Frankfurt) + Neon (PostgreSQL, Frankfurt); `render.yaml`, `web/vercel.json`, `docs/deployment.md`. Data Protection keys in the DB, forwarded proto trusted, `/api/health/live` for health checks.
+  - Quality pass (1 Dec 2026): security hardening (rate limits, lockout, CSRF guard, security headers and CSP, `__Host-` cookie, unused Identity endpoints off, password to delete the account), observability (Server-Timing, slow request/SQL warnings, optional OpenTelemetry, hourly production monitor with self-restart), and every test type in CI (property, mutation, PostgreSQL integration, Vitest, Playwright + axe, k6, Lighthouse, CodeQL, gitleaks, ZAP). See `docs/security.md`, `docs/testing.md`, `docs/monitoring.md`.
   - Next: usability test with salon owners; adviser read-only sharing (later).
   - Before changing change types, engine rules, the schema or DTOs, read *Maintenance notes* in `docs/architecture.md`.
 - Next research step: verify the calculation model with hand-worked reference cases, which become the engine's unit tests.
@@ -68,7 +69,8 @@ Project names above are a suggestion; keep the three-project split.
 8. **Every value carries a source label**: entered, estimated, or calculated. Sample values are marked as samples until the owner replaces them.
 9. **Results are recalculated, never stored.** The DB stores inputs only (baseline, scenarios, changes, estimates).
 10. **Ownership checks on every query**: filter by the signed-in owner's business, so one salon can never load another's data.
-11. Engine changes come with tests. Formulas are checked against hand-worked reference cases.
+11. Engine changes come with tests. Formulas are checked against hand-worked reference cases; keep the Stryker mutation score at 90% or above.
+12. New endpoints are covered by `AuthRequiredTests` automatically; never add one to its public list unless it is meant to work signed out.
 
 See `docs/calculation-model.md` for the formulas and `docs/architecture.md` for components, data model and security.
 
@@ -95,4 +97,7 @@ Open question: the research may show it is better to build the **hire decision f
 - `docs/process-bpmn.md` – the to-be decision process and how it maps to screens and endpoints
 - `docs/ux-design-research.md` – UI techniques researched for the web app, the visual system, and references
 - `docs/deployment.md` – free test hosting (Vercel + Render + Neon), step by step
+- `docs/security.md` – threat model, controls mapped to OWASP Top 10:2025, the test that proves each one
+- `docs/testing.md` – every test type, what it proves, how to run it, bugs it found
+- `docs/monitoring.md` – measurements, production monitor, what fixes itself
 - `docs/bpmn/Business_Twin_BPMN_v2.bpmn` – BPMN source file

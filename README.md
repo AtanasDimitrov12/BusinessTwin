@@ -49,11 +49,15 @@ Free test hosting: web app on Vercel, API on Render (Frankfurt), PostgreSQL on N
 
 | Task | Command |
 |---|---|
-| Engine and API tests | `cd api && dotnet test` (API tests use in-memory SQLite; no database server needed) |
+| Engine and API tests (fast, SQLite) | `cd api && dotnet test` |
+| API tests on PostgreSQL | `BT_TEST_POSTGRES="Host=localhost;Port=55432;Username=postgres;Password=test" dotnet test` (with a Postgres container, see `docs/testing.md`) |
+| Mutation testing (engine) | `cd api/BusinessTwin.Engine.Tests && dotnet tool restore && dotnet stryker` |
+| Frontend unit tests | `cd web && npm test` (`npm run test:coverage` for the coverage gate) |
+| End-to-end tests | `cd web && npx playwright test` |
 | New migration | `cd api && dotnet tool restore && dotnet ef migrations add <Name> -p BusinessTwin.Api -o Data/Migrations` |
 | Refresh API types in the web app | `cd api && dotnet build`, then `cd web && npm run gen:api` |
 | Web build / lint | `cd web && npm run build && npm run lint` |
 
-CI (`.github/workflows/ci.yml`) builds both apps, runs the engine and API tests, and fails if the OpenAPI document or the generated TypeScript types are out of date.
+CI (`.github/workflows/ci.yml`) runs every test type on each push: unit, property, mutation, integration on SQLite and PostgreSQL, contract, frontend unit, end-to-end with accessibility, load and page-speed budgets, and security scans (CodeQL, gitleaks, ZAP). `monitor.yml` checks production every hour. See [`docs/testing.md`](docs/testing.md), [`docs/security.md`](docs/security.md) and [`docs/monitoring.md`](docs/monitoring.md).
 
 See [`docs/`](docs/) for the project overview, architecture, calculation model and process, and [`CLAUDE.md`](CLAUDE.md) for the context Claude Code uses in this repo.

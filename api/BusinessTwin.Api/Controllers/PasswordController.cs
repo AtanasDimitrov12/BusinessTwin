@@ -3,6 +3,8 @@ using BusinessTwin.Api.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using BusinessTwin.Api.Infrastructure;
 
 namespace BusinessTwin.Api.Controllers;
 
@@ -13,6 +15,7 @@ namespace BusinessTwin.Api.Controllers;
 /// </summary>
 [ApiController]
 [Authorize]
+[EnableRateLimiting(RateLimits.AuthPolicy)]
 [Route("api/auth/password")]
 public class PasswordController(
     OwnerScope owner,

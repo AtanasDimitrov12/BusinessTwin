@@ -1,10 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text;
 using System.Text.Json;
 using BusinessTwin.Api.Data;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BusinessTwin.Api.Tests;
@@ -100,41 +98,37 @@ public class PasswordTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Resetting_a_forgotten_password_signs_out_every_device()
+    public async Task Resetting_a_password_signs_out_every_device()
     {
+        // The app has no "forgot password" endpoint (no email sender), but AppUserManager must still end every
+        // session on a reset, so a future reset flow (or an admin reset) cannot leave a stolen session alive.
         var email = NewEmail();
         var laptop = await api.SignedInClientAsync(email);
         var phone = await api.AnotherDeviceAsync(email);
-        // The reset code normally arrives by email; here it is made directly, as Identity's /forgotPassword would.
+
         var (scope, _) = api.NewDbContext();
-        string code;
         using (scope)
         {
             var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
             var user = (await users.FindByEmailAsync(email))!;
-            user.EmailConfirmed = true; // Identity only resets passwords of confirmed addresses
-            await users.UpdateAsync(user);
-            code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await users.GeneratePasswordResetTokenAsync(user)));
+            var result = await users.ResetPasswordAsync(user, await users.GeneratePasswordResetTokenAsync(user), Next);
+            Assert.True(result.Succeeded);
         }
-        var anonymous = api.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
 
-        var reset = await anonymous.PostAsJsonAsync("/api/auth/resetPassword", new { email, resetCode = code, newPassword = Next });
-
-        Assert.True(reset.IsSuccessStatusCode, await reset.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.Unauthorized, (await laptop.GetAsync("/api/auth/manage/info")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await phone.GetAsync("/api/auth/manage/info")).StatusCode);
     }
 
     [Fact]
-    public async Task Identitys_built_in_password_change_also_signs_out_other_devices()
+    public async Task Five_wrong_current_passwords_lock_the_account_even_for_the_right_one()
     {
         var email = NewEmail();
-        var laptop = await api.SignedInClientAsync(email);
-        var phone = await api.AnotherDeviceAsync(email);
+        var client = await api.SignedInClientAsync(email);
 
-        var changed = await laptop.PostAsJsonAsync("/api/auth/manage/info", new { oldPassword = Current, newPassword = Next });
+        for (var i = 0; i < 5; i++) await Change(client, "Wrong-password-9", Next);
 
-        Assert.True(changed.IsSuccessStatusCode, await changed.Content.ReadAsStringAsync());
-        Assert.Equal(HttpStatusCode.Unauthorized, (await phone.GetAsync("/api/auth/manage/info")).StatusCode);
+        // Locked: even the right password is refused, both here and at sign-in.
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Change(client, Current, Next)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, await SignIn(email, Current));
     }
 }

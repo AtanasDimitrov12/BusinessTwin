@@ -40,6 +40,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<IdentityUserRole<string>>().ToTable("user_roles");
         builder.Entity<IdentityUserToken<string>>().ToTable("user_tokens");
 
+        // SQLite (API tests only) cannot compare or sort DateTimeOffset columns; store them as sortable numbers there.
+        // PostgreSQL keeps timestamptz. https://learn.microsoft.com/en-us/ef/core/providers/sqlite/limitations
+        if (Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
+            foreach (var property in builder.Model.GetEntityTypes().SelectMany(t => t.GetProperties())
+                         .Where(p => p.ClrType == typeof(DateTimeOffset) || p.ClrType == typeof(DateTimeOffset?)))
+                property.SetValueConverter(new Microsoft.EntityFrameworkCore.Storage.ValueConversion.DateTimeOffsetToBinaryConverter());
+
         builder.Entity<UserSession>(e =>
         {
             e.ToTable("user_sessions");

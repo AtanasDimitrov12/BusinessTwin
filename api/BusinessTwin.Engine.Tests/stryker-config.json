@@ -1,0 +1,7 @@
+{
+  "stryker-config": {
+    "project": "BusinessTwin.Engine.csproj",
+    "reporters": ["html", "progress", "json"],
+    "thresholds": { "high": 95, "low": 90, "break": 90 }
+  }
+}

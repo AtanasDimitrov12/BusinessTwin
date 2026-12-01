@@ -1,0 +1,79 @@
+name: Production monitor
+
+# Synthetic monitoring of the live app, every hour: is it up, is the database reachable, and is it fast enough?
+# A failed run makes GitHub email the repository owner. When RENDER_DEPLOY_HOOK is set, a failing API is restarted
+# (redeployed) automatically and checked again: self-healing for a crashed or stuck instance.
+#
+# Setup (repository Settings → Secrets and variables → Actions):
+#   variable PRODUCTION_URL      e.g. https://businesstwin.vercel.app   (the web app; /api is proxied to Render)
+#   secret   RENDER_DEPLOY_HOOK  optional, from Render → service → Settings → Deploy Hook
+# Hourly keeps Neon's free compute hours safe: /api/health wakes the database for about five minutes per check.
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: vars.PRODUCTION_URL != ''
+    env:
+      URL: ${{ vars.PRODUCTION_URL }}
+      HAS_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK != '' }}
+    steps:
+      - name: Wake the API (free instances sleep after ~15 minutes; a cold start takes up to a minute)
+        run: |
+          for i in $(seq 1 12); do
+            curl -sf --max-time 20 "$URL/api/health/live" >/dev/null && echo "awake" && exit 0
+            sleep 10
+          done
+          echo "::error::API did not answer within two minutes"; exit 1
+
+      - name: Check availability and response times
+        id: probe
+        run: |
+          set -u
+          fail=0
+          probe() { # name, path, budget in seconds
+            local out code time
+            out=$(curl -s -o body.txt -w "%{http_code} %{time_total}" --max-time 30 "$URL$2" || echo "000 30")
+            code=${out% *}; time=${out#* }
+            echo "$1: HTTP $code in ${time}s (budget $3 s)"
+            echo "| $1 | $code | ${time}s | $3 s |" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$code" != "200" ]; then echo "::error::$1 answered $code"; fail=1; fi
+            if awk "BEGIN{exit !($time > $3)}"; then echo "::warning::$1 slower than budget"; fi
+          }
+          echo "| Check | Status | Time | Budget |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          probe "Web app" "/" 2
+          probe "API liveness" "/api/health/live" 1
+          probe "API + database" "/api/health" 3
+          grep -q '"database":"up"' body.txt || { echo "::error::database is not up: $(cat body.txt)"; fail=1; }
+          echo "Database round trip: $(grep -o '"databaseMs":[0-9]*' body.txt || echo unknown)" >> "$GITHUB_STEP_SUMMARY"
+          # Security headers must still be served in production.
+          headers=$(curl -sI --max-time 20 "$URL/")
+          for h in content-security-policy strict-transport-security x-content-type-options x-frame-options; do
+            echo "$headers" | grep -qi "^$h:" || { echo "::error::missing header $h"; fail=1; }
+          done
+          echo "failed=$fail" >> "$GITHUB_OUTPUT"
+
+      - name: Self-heal — restart the API on Render and check again
+        if: steps.probe.outputs.failed == '1' && env.HAS_HOOK == 'true'
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          curl -sf -X POST "$HOOK" >/dev/null && echo "Redeploy requested"
+          sleep 180
+          for i in $(seq 1 12); do
+            curl -sf --max-time 20 "$URL/api/health" | grep -q '"database":"up"' && echo "::notice::recovered after restart" && exit 0
+            sleep 15
+          done
+          echo "::error::still failing after a restart"; exit 1
+
+      - name: Fail the run when production is unhealthy (GitHub emails the owner)
+        if: steps.probe.outputs.failed == '1' && env.HAS_HOOK != 'true'
+        run: exit 1

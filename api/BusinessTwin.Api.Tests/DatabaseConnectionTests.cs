@@ -33,7 +33,8 @@ public class DatabaseConnectionTests
             ["DATABASE_URL"] = "postgresql://u:p@remote/db",
         }));
 
-        Assert.Equal("Host=localhost;Database=local", resolved);
+        Assert.Equal("localhost", new NpgsqlConnectionStringBuilder(resolved).Host);
+        Assert.Equal("local", new NpgsqlConnectionStringBuilder(resolved).Database);
     }
 
     [Fact]
@@ -62,6 +63,18 @@ public class DatabaseConnectionTests
         var error = Assert.Throws<InvalidOperationException>(() => DatabaseConnection.FromUrl(pasted, "DATABASE_URL_UNPOOLED"));
         Assert.Contains("DATABASE_URL_UNPOOLED", error.Message);
         Assert.DoesNotContain("secret-pw", error.Message);
+    }
+
+    [Fact]
+    public void The_pool_is_capped_unless_the_connection_string_sets_its_own_size()
+    {
+        var fromUrl = new NpgsqlConnectionStringBuilder(DatabaseConnection.Resolve(Config(new() { ["DATABASE_URL"] = "postgresql://u:p@ep-x.neon.tech/db" })));
+        var fromConfig = new NpgsqlConnectionStringBuilder(DatabaseConnection.Resolve(Config(new() { ["ConnectionStrings:Default"] = "Host=localhost;Database=local" })));
+        var own = new NpgsqlConnectionStringBuilder(DatabaseConnection.Resolve(Config(new() { ["ConnectionStrings:Default"] = "Host=localhost;Maximum Pool Size=7" })));
+
+        Assert.Equal(DatabaseConnection.MaxPoolSize, fromUrl.MaxPoolSize);
+        Assert.Equal(DatabaseConnection.MaxPoolSize, fromConfig.MaxPoolSize);
+        Assert.Equal(7, own.MaxPoolSize);
     }
 
     [Fact]
