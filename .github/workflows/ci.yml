@@ -276,7 +276,7 @@ jobs:
           nohup npx vite preview --host 127.0.0.1 --port 4317 --strictPort > ../preview.log 2>&1 &
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:5288/api/health && curl -sf http://127.0.0.1:4317 >/dev/null && exit 0; sleep 2; done
           exit 1
-      - uses: zaproxy/action-baseline@v0.14.0
+      - uses: zaproxy/action-baseline@v0.15.0
         with:
           target: http://127.0.0.1:4317
           allow_issue_writing: false
