@@ -100,4 +100,5 @@ Open question: the research may show it is better to build the **hire decision f
 - `docs/security.md` – threat model, controls mapped to OWASP Top 10:2025, the test that proves each one
 - `docs/testing.md` – every test type, what it proves, how to run it, bugs it found
 - `docs/monitoring.md` – measurements, production monitor, what fixes itself
+- `docs/technical-overview.md` – one-file summary of architecture (C4 levels), deployment, CI/CD, tests, security, performance
 - `docs/bpmn/Business_Twin_BPMN_v2.bpmn` – BPMN source file
