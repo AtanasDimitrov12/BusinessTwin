@@ -138,3 +138,15 @@ public class ApiFactory : WebApplicationFactory<Program>
         }
     }
 }
+
+/// <summary>
+/// A test that only means something on a real PostgreSQL server (for example many requests at once: the in-memory SQLite
+/// test database is a single connection). Reported as skipped, not passed, when BT_TEST_POSTGRES is not set.
+/// </summary>
+public sealed class PostgresFactAttribute : FactAttribute
+{
+    public PostgresFactAttribute()
+    {
+        if (!ApiFactory.OnPostgres) Skip = "Needs PostgreSQL: set BT_TEST_POSTGRES (CI runs this in the api-postgres job).";
+    }
+}

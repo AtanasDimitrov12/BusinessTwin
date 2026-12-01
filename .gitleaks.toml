@@ -1,0 +1,17 @@
+# gitleaks: scans the whole git history for committed secrets (CI job "secrets").
+# The default rules stay on. Only these fictional values used by tests, CI services and examples are allowed.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fictional test and example credentials, never used for a real system"
+regexes = [
+  '''Correct-horse-1''',
+  '''Battery-staple-2''',
+  '''ci-only''',
+  '''Password=test''',
+  '''secret-pw''',
+  '''change-me-local-only''',
+  '''<your password>''',
+  '''<password>''',
+]

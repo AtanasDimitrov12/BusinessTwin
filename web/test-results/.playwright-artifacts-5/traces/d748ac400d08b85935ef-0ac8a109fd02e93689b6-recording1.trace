@@ -1,1 +1,0 @@
-{"version":10,"type":"context-options","origin":"library","browserName":"","playwrightVersion":"1.65.1","options":{},"platform":"linux","wallTime":1796119959920,"monotonicTime":12290.354,"sdkLanguage":"javascript","title":"auth.spec.ts:3 › signed-out visitors are sent to sign in, and back to where they wanted to go afterwards"}

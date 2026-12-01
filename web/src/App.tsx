@@ -60,8 +60,12 @@ function RequireAuth() {
 
 function GuestOnly({ children }: { children: ReactNode }) {
   const user = useCurrentUser()
-  if (user.isPending) return <FullPageSpinner />
-  return user.data ? <Navigate to="/app" replace /> : children
+  const location = useLocation()
+  // Show the form while checking for a session (most visitors are signed out): no spinner before the first paint.
+  if (user.isPending) return children
+  // After signing in, go back to the page that asked for it (RequireAuth puts it in the state), not always to /app.
+  const from = (location.state as { from?: string } | null)?.from ?? '/app'
+  return user.data ? <Navigate to={from} replace /> : children
 }
 
 /** The owner's area needs a business and baseline first (BPMN: enter baseline before testing decisions). */

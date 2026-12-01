@@ -76,6 +76,15 @@ A sleeping Render instance takes up to about a minute to start, so the first pag
 
 None are needed on Vercel. `Cors__AllowedOrigins__0` is only needed if the web app is ever served without the `/api` proxy.
 
+## Hardening and monitoring (added 1 Dec 2026)
+
+- **Security headers and CSP** come from `web/vercel.json` and need no setup. The hourly monitor checks that they are still served.
+- **Session cookie renamed** to `__Host-bt_session` in production. Everyone signs in once more after this deploy.
+- **Production monitor:** set the repository variable `PRODUCTION_URL`, and optionally the secret `RENDER_DEPLOY_HOOK` for automatic restarts. See [monitoring.md](monitoring.md).
+- **Dashboards (optional):** set `OTEL_EXPORTER_OTLP_ENDPOINT` (and the headers your provider gives you) on Render to export traces, metrics and logs. See [monitoring.md](monitoring.md).
+- **Least-privilege database role (optional):** `api/db/least-privilege.sql`. See [security.md](security.md#database).
+- **Tuning by environment variable (defaults in brackets):** `RateLimiting__AuthPerMinute` (10), `RateLimiting__ApiPerMinute` (300), `Monitoring__SlowRequestMs` (1000), `Monitoring__SlowQueryMs` (250).
+
 ## Limits to keep in mind
 
 - **Cold starts**: see step 4.

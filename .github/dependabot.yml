@@ -1,0 +1,23 @@
+# Weekly update pull requests for every dependency ecosystem in the repo. Security updates are opened as soon as an
+# advisory is published (enable "Dependabot security updates" in Settings → Code security). CI tests every update.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /api
+    schedule: { interval: weekly }
+    groups:
+      dotnet: { patterns: ['Microsoft.*', 'Npgsql*', 'EFCore.*'] }
+      opentelemetry: { patterns: ['OpenTelemetry*'] }
+      test: { patterns: ['xunit*', 'coverlet*', 'Microsoft.NET.Test.Sdk'] }
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: weekly }
+    groups:
+      dev-tools: { dependency-type: development }
+      runtime: { dependency-type: production, update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /api
+    schedule: { interval: weekly }

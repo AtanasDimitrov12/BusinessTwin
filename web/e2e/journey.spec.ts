@@ -20,7 +20,7 @@ test('an owner sets up the salon, tests a hire, saves it and finds it again afte
 
   // Plans & compare lists it.
   await openMenu(page)
-  await page.getByRole('link', { name: /Plans & compare/ }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Plans & compare/ }).click()
   await expect(page.getByRole('heading', { name: 'Your plans' })).toBeVisible()
   await expect(page.getByText('Hire a stylist').first()).toBeVisible()
 
@@ -29,6 +29,7 @@ test('an owner sets up the salon, tests a hire, saves it and finds it again afte
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page).toHaveURL('/')
   await signIn(page, email)
+  await expect(page).toHaveURL(/\/app$/)
   await page.goto(`/app/plans/${planId}`)
   await expect(page.getByRole('heading', { level: 1, name: 'Hire a stylist' })).toBeVisible()
 })

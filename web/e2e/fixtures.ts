@@ -64,7 +64,7 @@ export async function openMenu(page: Page) {
 /** Builds and saves a hire plan from the default values. Lands on the plan's outcome page. */
 export async function saveHirePlan(page: Page) {
   await openMenu(page)
-  await page.getByRole('link', { name: 'Test a decision' }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Test a decision' }).click()
   await page.getByRole('button', { name: /Hire a worker/ }).click()
   await expect(page.getByRole('heading', { name: 'Three cases, month by month' })).toBeVisible()
   await page.getByRole('button', { name: 'Save plan' }).click()
