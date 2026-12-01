@@ -1,11 +1,12 @@
-import { Home, Info, Lightbulb, LogOut, Menu, Settings, SquareStack, Trash2, X } from 'lucide-react'
+import { Home, Info, Lightbulb, LogOut, Menu, Settings, SquareStack, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { useDeleteAccount, useSignOut } from '../features/auth/auth'
+import { useSignOut } from '../features/auth/auth'
 import { useBusiness } from '../features/business/business'
 import { useScenarios } from '../features/scenarios/scenarios'
 import { Logo } from './ui/Logo'
 import { ChangePasswordDialog } from './ChangePasswordDialog'
+import { DeleteAccountDialog } from './DeleteAccountDialog'
 import { DevicesMenu } from './DevicesMenu'
 import { Tooltip } from './ui/Tooltip'
 
@@ -109,14 +110,6 @@ function SidebarNav({ onNavigate }: { onNavigate: () => void }) {
 function SidebarFooter() {
   const navigate = useNavigate()
   const signOut = useSignOut()
-  const deleteAccount = useDeleteAccount()
-  const onDeleteAccount = () => {
-    if (!window.confirm('Delete your account, your salon figures and every plan? This cannot be undone.')) return
-    deleteAccount.mutate(undefined, {
-      onSuccess: () => navigate('/'),
-      onError: (e) => window.alert(e.message),
-    })
-  }
   return (
     <div className="space-y-0.5 border-t border-black/[0.06] p-3">
       <NavLink to="/app/setup" className="flex items-center gap-3 rounded-[10px] px-3 py-2 text-sm text-muted transition-colors hover:bg-black/[0.035] hover:text-ink">
@@ -131,14 +124,7 @@ function SidebarFooter() {
       >
         <LogOut size={16} aria-hidden /> Sign out
       </button>
-      <button
-        type="button"
-        onClick={onDeleteAccount}
-        disabled={deleteAccount.isPending}
-        className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-sm text-muted transition-colors hover:bg-bad-50 hover:text-bad"
-      >
-        <Trash2 size={16} aria-hidden /> Delete account
-      </button>
+      <DeleteAccountDialog triggerClassName="flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-sm text-muted transition-colors hover:bg-bad-50 hover:text-bad" />
     </div>
   )
 }

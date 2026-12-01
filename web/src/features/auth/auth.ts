@@ -28,7 +28,12 @@ export function useSignIn() {
         params: { query: { useCookies: true } },
         body: credentials,
       })
-      if (!result.response.ok) throw new ApiError(result.response.status, 'Email or password is incorrect.')
+      if (result.response.ok) return
+      // Identity answers 401 for a wrong password and for a locked account (detail "LockedOut"); the rate limiter 429.
+      const detail = (result.error as { detail?: string } | undefined)?.detail
+      if (result.response.status === 429) throw new ApiError(429, 'Too many sign-in attempts. Wait a minute and try again.')
+      if (detail === 'LockedOut') throw new ApiError(401, 'Too many wrong passwords. This account is locked for 15 minutes.')
+      throw new ApiError(result.response.status, 'Email or password is incorrect.')
     },
     onSuccess: () => queryClient.invalidateQueries(),
   })
@@ -46,15 +51,23 @@ export function useRegister() {
   })
 }
 
-/** Deletes the account with the salon, its figures and every plan. */
+/**
+ * Deletes the account with the salon, its figures and every plan. The API asks for the password again; a wrong one
+ * comes back as a field error (a value, not a throw) so the dialog can show it under the field.
+ */
 export function useDeleteAccount() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async () => {
-      const result = await api.DELETE('/api/auth/account')
-      if (!result.response.ok) throw new ApiError(result.response.status, 'Could not delete the account.')
+    mutationFn: async (password: string): Promise<string | null> => {
+      const result = await api.DELETE('/api/auth/account', { body: { password } })
+      if (result.response.ok) return null
+      const problem = result.error as { errors?: { password?: string[] }; detail?: string } | undefined
+      if (result.response.status === 400 && problem?.errors?.password) return problem.errors.password.join(' ')
+      throw new ApiError(result.response.status, problem?.detail ?? 'Could not delete the account. Try again.')
     },
-    onSuccess: () => queryClient.clear(),
+    onSuccess: (fieldError) => {
+      if (!fieldError) queryClient.clear()
+    },
   })
 }
 

@@ -1,0 +1,1 @@
+{"version":10,"type":"context-options","origin":"library","browserName":"","playwrightVersion":"1.65.1","options":{},"platform":"linux","wallTime":1796119959907,"monotonicTime":12277.439,"sdkLanguage":"javascript","title":"account.spec.ts:3 › deleting the account asks for the password and then removes everything"}
