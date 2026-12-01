@@ -37,6 +37,7 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
+      reporter: ['text', 'html', 'json-summary'],
       include: ['src/lib/**', 'src/api/client.ts', 'src/features/scenarios/changeForm.ts', 'src/features/scenarios/resultHelpers.ts'],
       // The logic modules the money and input rules depend on must stay well tested.
       thresholds: { lines: 90, functions: 90, branches: 85, statements: 90 },

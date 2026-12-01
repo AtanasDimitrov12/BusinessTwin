@@ -37,6 +37,28 @@ Also proven by deliberately breaking the code and running the suite:
 - removing the owner filter fails 22 tests;
 - disabling the cross-site guard fails 2 tests.
 
+## Code coverage
+
+Measured 1 Dec 2026. Migrations and compiler-generated code are left out of the figures.
+
+| Part | Lines | Branches | How |
+|---|---|---|---|
+| Scenario engine | 99.5% | — | `cd api && ./coverage.sh` (coverlet + ReportGenerator) |
+| API | 89.4% | — | same |
+| Engine + API together | 90.9% (1,342 of 1,475) | 80.4% (312 of 388) | same; HTML report in `api/coverage-report/index.html` |
+| Web logic modules (`lib`, `api/client`, form conversion, result helpers) | 99.3% | 96.4% | `cd web && npm run test:coverage`; HTML in `web/coverage/index.html`; CI fails below 90% lines / 85% branches |
+
+React screens are covered by the end-to-end tests, not by unit-test coverage. Every CI run shows both summaries on the run page and uploads the HTML reports as artifacts (`api-coverage-report`, `web-coverage`).
+
+Where the API is not covered, and why:
+- `InvalidScenarioHandler` (9%): only runs if a rule slips past the API's own validation, which the tests show never happens.
+- `SlowQueryInterceptor` (0% of the logging branch): only logs SQL slower than 250 ms, which the test database never produces.
+- `DecimalAsStringSchemaTransformer` (0%): runs when the OpenAPI document is generated at build time, not in tests. Its output is checked by the CI contract step instead.
+- The race branch of `EditConflict` (66%): two saves landing in the same millisecond.
+- The OpenTelemetry setup in `Observability`: off unless an export endpoint is configured.
+
+Coverage shows which code ran, not whether a wrong result would be noticed. The mutation score (97.8%) is the stronger measure for the engine.
+
 ## Running the tests
 
 ```bash
