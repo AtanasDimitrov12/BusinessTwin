@@ -105,7 +105,18 @@ builder.Services.AddExceptionHandler<EditConflict.Handler>();
 builder.Services.AddAppRateLimiting(builder.Configuration);
 
 // OpenAPI: the web app generates its TypeScript types from this document (also written at build time to api/openapi/).
-builder.Services.AddOpenApi(options => options.AddSchemaTransformer<DecimalAsStringSchemaTransformer>());
+builder.Services.AddOpenApi(options =>
+{
+    options.AddSchemaTransformer<DecimalAsStringSchemaTransformer>();
+    // Paths in a fixed (alphabetical) order: endpoint order can differ between machines, and CI compares this file.
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        var sorted = new Microsoft.OpenApi.OpenApiPaths();
+        foreach (var (path, item) in document.Paths.OrderBy(p => p.Key, StringComparer.Ordinal)) sorted.Add(path, item);
+        document.Paths = sorted;
+        return Task.CompletedTask;
+    });
+});
 
 // CORS only when the web app is served from another origin. In development Vite proxies /api, so none is needed.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];

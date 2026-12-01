@@ -31,7 +31,9 @@ public class ApiFactory : WebApplicationFactory<Program>
     {
         if (OnPostgres)
         {
-            postgres = new NpgsqlConnectionStringBuilder(PostgresServer) { Database = $"bt_test_{Guid.NewGuid():N}" }.ConnectionString;
+            // Same pool limit as production (DatabaseConnection), so concurrency tests see what the live API does.
+            postgres = BusinessTwin.Api.Infrastructure.DatabaseConnection.WithPoolLimit(
+                new NpgsqlConnectionStringBuilder(PostgresServer) { Database = $"bt_test_{Guid.NewGuid():N}" }.ConnectionString);
         }
         else
         {

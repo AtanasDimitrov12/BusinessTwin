@@ -58,7 +58,9 @@ public class PerformanceTests(ApiFactory api) : IClassFixture<ApiFactory>
         var responses = await Task.WhenAll(owners.SelectMany(o => Enumerable.Range(0, 5).Select(_ => o.PostAsJsonAsync("/api/scenarios/simulate", body))));
         var total = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 
-        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        var failed = responses.Where(r => r.StatusCode != HttpStatusCode.OK).ToList();
+        Assert.True(failed.Count == 0,
+            $"{failed.Count} of 100 failed, first: {(failed.Count > 0 ? $"{(int)failed[0].StatusCode} {await failed[0].Content.ReadAsStringAsync()}" : "")}");
         Assert.True(total < 5_000, $"100 concurrent previews took {total:0} ms (budget 5 s)");
     }
 
