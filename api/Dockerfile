@@ -9,7 +9,7 @@ COPY . .
 # The OpenAPI document is generated during local builds; skip it in the image.
 RUN dotnet publish BusinessTwin.Api/BusinessTwin.Api.csproj -c Release -o /app --no-restore -p:OpenApiGenerateDocuments=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /app .
 USER app
